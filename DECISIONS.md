@@ -28,8 +28,8 @@ on stable Rust, so those setters lost `const`. The setters of relative fields ke
 Releases follow release-plz's documented workflow, as the `rust-lib` pack asks of a crate on
 crates.io. The workflow uses two actions, both widely used, maintained and released this month:
 `release-plz/action` (Apache-2.0), which installs release-plz and publishes through crates.io
-trusted publishing, and `actions/create-github-app-token` (MIT), which mints the "LunaPinc Release"
-app token so the release PR triggers the required `checks`. Only the release PR job gets the app
-token. The release job tags and creates the GitHub release with `GITHUB_TOKEN`, because nothing
+trusted publishing, and `actions/create-github-app-token` (MIT), which mints a token for the
+`lunapinc-ci-release` app so the release PR triggers the required `checks`. Only the release PR
+job gets the app token. The release job tags and creates the GitHub release with `GITHUB_TOKEN`, because nothing
 needs to react to those tags. `release_always = false` makes a merged release PR the only trigger,
 and that merge is the approval to publish.
