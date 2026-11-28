@@ -12,7 +12,7 @@ your date/time needs. The examples use chrono and fixed dates so every result ca
 | **Adding months/years** | ❌ Not possible | ✅ Core strength |
 | **Month boundaries** | ❌ Breaks | ✅ Handles automatically |
 | **Lock to specific day** | ❌ Not available | ✅ `.and_day(15)` |
-| **Target weekdays** | ❌ Not available | ✅ `.and_weekday((Weekday::Tue, 2))` |
+| **Target weekdays** | ❌ Not available | ✅ `.and_weekday(Weekday::Tue.nth(2))` |
 | **Serialization** | ✅ Via serde | ✅ Via the serde feature |
 | **No-std support** | ✅ Yes | ✅ Yes |
 
@@ -102,7 +102,7 @@ let today = NaiveDate::from_ymd_opt(2024, 3, 20).unwrap();
 let second_tuesday = today
     + RelativeDelta::with_months(1)
         .and_day(1)
-        .and_weekday((Weekday::Tue, 2))
+        .and_weekday(Weekday::Tue.nth(2))
         .build();
 assert_eq!(second_tuesday, NaiveDate::from_ymd_opt(2024, 4, 9).unwrap());
 ```

@@ -177,14 +177,14 @@ let today = ymd(2024, 3, 20);
 let second_tuesday_next_month = today
     + RelativeDelta::with_months(1)
         .and_day(1)
-        .and_weekday((Weekday::Tue, 2))
+        .and_weekday(Weekday::Tue.nth(2))
         .build();
 assert_eq!(second_tuesday_next_month, ymd(2024, 4, 9));
 
 // This month's 3rd Friday
 let third_friday_this_month = today
     + RelativeDelta::with_day(1)
-        .and_weekday((Weekday::Fri, 3))
+        .and_weekday(Weekday::Fri.nth(3))
         .build();
 assert_eq!(third_friday_this_month, ymd(2024, 3, 15));
 
@@ -193,7 +193,7 @@ let last_friday = today
     + RelativeDelta::with_day(1)
         .and_months(1)
         .and_days(-1)
-        .and_weekday((Weekday::Fri, -1))
+        .and_weekday(Weekday::Fri.nth(-1))
         .build();
 assert_eq!(last_friday, ymd(2024, 3, 29));
 ```
@@ -213,7 +213,7 @@ let meetings: Vec<_> = (0..5)
     .map(|occurrence| {
         start_date
             + RelativeDelta::with_days(14 * occurrence)
-                .and_weekday((Weekday::Wed, 1))
+                .and_weekday(Weekday::Wed)
                 .build()
     })
     .collect();
@@ -408,13 +408,13 @@ Enable only what you need:
 
 ```toml
 # For chrono support only
-relativedelta = { version = "0.3", features = ["chrono"] }
+relativedelta = { version = "1", features = ["chrono-04"] }
 
 # For jiff and serde
-relativedelta = { version = "0.3", features = ["jiff", "serde"] }
+relativedelta = { version = "1", features = ["jiff-1", "serde"] }
 
 # For JSON schema generation
-relativedelta = { version = "0.3", features = ["schemars"] }
+relativedelta = { version = "1", features = ["schemars"] }
 ```
 
 ---

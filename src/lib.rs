@@ -17,8 +17,8 @@
 //!   [`Builder::and_day`](relativedelta::Builder::and_day) and their siblings.
 //! - **Relative fields** (`years`, `months`, `days`, ...) shift a date. Months are calendar months:
 //!   a day that does not exist in the resulting month becomes that month's last day.
-//! - **A weekday** with an `nth` moves the result to that occurrence of the [`Weekday`], counting
-//!   the date itself.
+//! - **A weekday**, an [`NthWeekday`] such as `Weekday::Tue.nth(2)`, moves the result to that
+//!   occurrence of the [`Weekday`], counting the date itself. A plain [`Weekday`] means the first.
 //!
 //! Adding a rule to a date applies the absolute fields, then years and months, then days through
 //! nanoseconds as an exact duration, then the weekday. [`RelativeDelta::checked_add`] does the same
@@ -35,13 +35,13 @@
 //! assert_eq!(end_of_march.month(), Some(3));
 //! assert_eq!(end_of_march.days(), -1);
 //!
-//! let second_tuesday = RelativeDelta::with_months(1).and_day(1).and_weekday((Weekday::Tue, 2)).build();
-//! assert_eq!(second_tuesday.weekday(), Some((Weekday::Tue, 2)));
+//! let second_tuesday = RelativeDelta::with_months(1).and_day(1).and_weekday(Weekday::Tue.nth(2)).build();
+//! assert_eq!(second_tuesday.weekday(), Some(Weekday::Tue.nth(2)));
 //! ```
 #![cfg_attr(
-	feature = "jiff",
+	feature = "jiff-1",
 	doc = r"
-Applied to a date, here with the `jiff` feature:
+Applied to a date, here with the `jiff-1` feature:
 
 ```
 use jiff::civil::date;
@@ -56,25 +56,30 @@ assert_eq!(one_day.checked_add(&jiff::civil::Date::MAX), None);
 )]
 //! # Modules
 //!
-//! - [`relativedelta`]: [`RelativeDelta`], its [`Builder`](relativedelta::Builder) and the
-//!   arithmetic between rules.
-//! - [`weekday`]: [`Weekday`] and its conversions.
+//! - [`relativedelta`]: [`RelativeDelta`], its [`Builder`](relativedelta::Builder), [`BuildError`]
+//!   and the arithmetic between rules.
+//! - [`weekday`]: [`Weekday`], [`NthWeekday`] and their conversions.
 //!
 //! # Feature flags
 //!
-//! None is enabled by default. Without a backend the crate builds and combines rules.
+//! No backend is enabled by default; without one the crate builds and combines rules. Each
+//! backend feature names the major version it supports, so a new major version of a backend
+//! arrives as a new feature rather than a breaking change.
 //!
-//! - `jiff`: `civil::Date`, `civil::DateTime`, `Timestamp` and `ZonedDateTime`.
-//! - `time`: `Date`, `PrimitiveDateTime`, `OffsetDateTime` and `UtcDateTime`.
-//! - `chrono`: `NaiveDate`, `NaiveDateTime` and `DateTime<Tz>`.
+//! - `jiff-1`: jiff 1's `civil::Date`, `civil::DateTime`, `Timestamp` and `ZonedDateTime`.
+//! - `time-03`: time 0.3's `Date`, `PrimitiveDateTime`, `OffsetDateTime` and `UtcDateTime`.
+//! - `chrono-04`: chrono 0.4's `NaiveDate`, `NaiveDateTime` and `DateTime<Tz>`.
 //! - `serde`: serializing and deserializing rules; turns on `std`.
-//! - `schemars`: a JSON schema for rules; turns on `std`.
+//! - `schemars`: a JSON schema for the serialized rules; turns on `serde`.
 //! - `std`: the standard library. Without it the crate is `no_std` and needs no allocator.
+//!
+//! The default features only make `num-traits` use `libm` for float rounding without `std`.
 //!
 //! The minimum supported Rust version is the `rust-version` in `Cargo.toml`. It is raised only in a
 //! minor release, when a newer Rust feature earns it.
 
 #![deny(missing_docs)]
+#![deny(rustdoc::broken_intra_doc_links)]
 #![deny(clippy::all)]
 #![deny(clippy::pedantic)]
 #![deny(deprecated)]
@@ -84,34 +89,32 @@ assert_eq!(one_day.checked_add(&jiff::civil::Date::MAX), None);
 #[macro_use]
 mod vendor;
 
-/// `RelativeDelta` is a relative date time representation for smart date calculations.
 pub mod relativedelta;
 
-/// Weekday is a module that provides functionality for working with weekdays in the context of `RelativeDelta`.
+/// [`Weekday`] and [`NthWeekday`], the weekday a rule moves a date to.
 pub mod weekday;
-pub use crate::weekday::Weekday;
+pub use crate::weekday::{NthWeekday, Weekday};
 
-#[cfg(feature = "chrono")]
-/// `chrono_impl` is a module that provides implementations for `RelativeDelta` using the chrono crate.
+/// The proleptic Gregorian calendar, independent of the backends.
+#[cfg(any(feature = "chrono-04", feature = "time-03", test))]
+mod calendar;
+
+/// [`Shift`] and [`RelativeDelta`] for chrono 0.4's types.
+#[cfg(feature = "chrono-04")]
 mod chrono_impl;
 
-#[cfg(feature = "time")]
-/// `time_impl` is a module that provides implementations for `RelativeDelta` using the time crate.
+/// [`Shift`] and [`RelativeDelta`] for time 0.3's types.
+#[cfg(feature = "time-03")]
 mod time_impl;
 
-#[cfg(feature = "jiff")]
-/// `jiff_impl` is a module that provides implementations for `RelativeDelta` using the jiff crate.
+/// [`Shift`] and [`RelativeDelta`] for jiff 1's types.
+#[cfg(feature = "jiff-1")]
 mod jiff_impl;
 
-#[cfg(any(feature = "time", feature = "chrono", feature = "jiff"))]
-mod conversion_error;
-#[cfg(any(feature = "time", feature = "chrono", feature = "jiff"))]
-pub use crate::conversion_error::ConversionError;
-
-/// `shift` is a module that defines the backend-agnostic `Shift` trait behind `RelativeDelta::checked_add`.
+/// The backend-independent [`Shift`] trait behind [`RelativeDelta::checked_add`].
 mod shift;
 
-pub use crate::relativedelta::RelativeDelta;
+pub use crate::relativedelta::{BuildError, RelativeDelta};
 pub use crate::shift::Shift;
 
 #[cfg(test)]
@@ -136,7 +139,7 @@ mod tests {
 			.and_days(-15)
 			.and_hours(23)
 			.build();
-		let r = ddt * 0.5_f64;
+		let r = ddt * 0.5;
 
 		assert_eq!(
 			r,
@@ -173,9 +176,9 @@ mod tests {
 /// the API. They use every backend, so they run only with all features enabled.
 #[cfg(all(
 	doctest,
-	feature = "chrono",
-	feature = "time",
-	feature = "jiff",
+	feature = "chrono-04",
+	feature = "time-03",
+	feature = "jiff-1",
 	feature = "serde",
 	feature = "std"
 ))]

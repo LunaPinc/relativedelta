@@ -33,3 +33,26 @@ trusted publishing, and `actions/create-github-app-token` (MIT), which mints a t
 job gets the app token. The release job tags and creates the GitHub release with `GITHUB_TOKEN`, because nothing
 needs to react to those tags. `release_always = false` makes a merged release PR the only trigger,
 and that merge is the approval to publish.
+
+## Multiplying a rule carries fractions down, unlike dateutil
+
+dateutil's `relativedelta * f` truncates each field on its own, so `relativedelta(years=1) * 0.5`
+is empty. This crate carries the fraction of a year into months, and the fraction of a day into
+hours, minutes, seconds and nanoseconds, so `with_years(1) * 0.5` is six months, as it was in 0.3;
+code built on 0.3 relies on it. A fraction of a month is dropped, because a month has no fixed
+number of days to carry it into. 0.3 kept it in `months_f`, which no backend ever applied, so
+dropping it changes no date. Division multiplies by the reciprocal, as in dateutil.
+
+## The jiff feature is `jiff-1`
+
+The backend features name the backend's major version, so that a new major version arrives as a
+new feature instead of a breaking change. The 1.0 plan named the jiff feature `jiff-02`, on the
+belief that jiff was at 0.2; jiff is at 1.x, so the feature is `jiff-1`, with `chrono-04` and
+`time-03` beside it.
+
+## The serialized shape has its own type
+
+`RelativeDelta` serializes through a private `Fields` struct (`serde(into, try_from)`), so that
+deserializing validates through `Builder::try_build` and returns its error instead of panicking,
+and `Builder` needs no public `Deserialize`. The struct repeats the field list once more; in
+return, the shape users store is defined in one place, apart from the type's layout.

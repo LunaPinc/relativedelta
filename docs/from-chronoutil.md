@@ -7,7 +7,7 @@ chronoutil 0.2 to relativedelta 1.0.
 
 ```toml
 [dependencies]
-relativedelta = { version = "1", features = ["chrono"] }
+relativedelta = { version = "1", features = ["chrono-04"] }
 ```
 
 ## `RelativeDuration` becomes `RelativeDelta`
@@ -111,7 +111,7 @@ assert_eq!(month_ends, [ymd(2020, 2, 29), ymd(2020, 3, 31), ymd(2020, 4, 30)]);
 
 ## What relativedelta adds
 
-- **Weekdays.** `and_weekday((Weekday::Tue, 2))` moves to the second Tuesday on or after the date.
+- **Weekdays.** `and_weekday(Weekday::Tue.nth(2))` moves to the second Tuesday on or after the date.
 - **Setting fields inside a rule.** A single value can say "the 15th of next month" or "the last
   day of March".
 - **Other backends.** The same rules work on jiff and time, so you can move off chrono without

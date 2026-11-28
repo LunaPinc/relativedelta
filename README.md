@@ -26,7 +26,7 @@ assert_eq!(date(2024, 7, 15) + end_of_march, date(2024, 3, 31));
 assert_eq!(date(2024, 1, 31) + RelativeDelta::with_months(1).build(), date(2024, 2, 29));
 
 // The second Tuesday of next month.
-let second_tuesday = RelativeDelta::with_months(1).and_day(1).and_weekday((Weekday::Tue, 2)).build();
+let second_tuesday = RelativeDelta::with_months(1).and_day(1).and_weekday(Weekday::Tue.nth(2)).build();
 assert_eq!(date(2024, 3, 20) + second_tuesday, date(2024, 4, 9));
 ```
 
@@ -45,19 +45,20 @@ assert_eq!(date(2024, 3, 20) + second_tuesday, date(2024, 4, 9));
 
 ```toml
 [dependencies]
-relativedelta = { version = "1", features = ["jiff"] }
+relativedelta = { version = "1", features = ["jiff-1"] }
 ```
 
 Enable the backend you use; any combination of backends compiles. Without one, the crate still
-builds and combines rules, ready for a backend chosen elsewhere.
+builds and combines rules, ready for a backend chosen elsewhere. Each backend feature names the
+major version it supports, so a new major version of a backend arrives as a new feature.
 
 | Feature | Adds |
 |---------|------|
-| `jiff` | `civil::Date`, `civil::DateTime`, `Timestamp` and `ZonedDateTime`. Recommended for new code. |
-| `time` | `Date`, `PrimitiveDateTime`, `OffsetDateTime` and `UtcDateTime`. |
-| `chrono` | `NaiveDate`, `NaiveDateTime` and `DateTime<Tz>`. |
+| `jiff-1` | jiff 1's `civil::Date`, `civil::DateTime`, `Timestamp` and `ZonedDateTime`. Recommended for new code. |
+| `time-03` | time 0.3's `Date`, `PrimitiveDateTime`, `OffsetDateTime` and `UtcDateTime`. |
+| `chrono-04` | chrono 0.4's `NaiveDate`, `NaiveDateTime` and `DateTime<Tz>`. |
 | `serde` | Serializing and deserializing rules. Turns on `std`. |
-| `schemars` | A JSON schema for rules. Turns on `std`. |
+| `schemars` | A JSON schema for the serialized rules. Turns on `serde`. |
 | `std` | The standard library. Without it the crate is `no_std` and needs no allocator. |
 
 ## How a rule is applied
@@ -72,16 +73,16 @@ a rule to a date applies them in this order, as dateutil does:
    month's last day.
 3. Days through nanoseconds are added as an exact duration.
 4. The weekday, if any, moves the date to its `nth` occurrence, counting the date itself:
-   `(Weekday::Mon, 1)` is the next Monday or the date itself, `(Weekday::Mon, -1)` the previous one.
+   `Weekday::Mon` is the next Monday or the date itself, `Weekday::Mon.nth(-1)` the previous one.
 
 ```rust
 use jiff::civil::date;
 use relativedelta::{RelativeDelta, Weekday};
 
 let monday = date(2024, 4, 1);
-assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Mon, 1).build(), monday);
-assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Fri, 1).build(), date(2024, 4, 5));
-assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Fri, -1).build(), date(2024, 3, 29));
+assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Mon).build(), monday);
+assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Fri).build(), date(2024, 4, 5));
+assert_eq!(monday + RelativeDelta::with_weekday(Weekday::Fri.nth(-1)).build(), date(2024, 3, 29));
 ```
 
 ## One rule, every backend
@@ -130,7 +131,9 @@ assert_eq!(cleared, RelativeDelta::with_months(1).build());
 
 Rules combine like dateutil's. `+` and `-` combine the relative fields; an absolute field set on
 both sides comes from the right operand of `+` and the left operand of `-`. Negation and
-multiplication keep the absolute fields.
+multiplication keep the absolute fields. Multiplying carries a fractional year into months and a
+fractional day into hours, so `with_years(1) * 0.5` is six months; a fractional month is dropped,
+because a month has no fixed number of days.
 
 ```rust
 use relativedelta::RelativeDelta;

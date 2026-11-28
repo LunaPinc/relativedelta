@@ -7,9 +7,10 @@ use core::ops;
 use chrono::{Datelike, Timelike};
 use num_integer::Integer;
 
-use crate::relativedelta::{MonthType, MonthsType, num_days_in_month};
+use crate::calendar::days_in_month;
+use crate::relativedelta::{MonthType, MonthsType};
 use crate::shift::sealed::Shift;
-use crate::{ConversionError, RelativeDelta, Weekday};
+use crate::{RelativeDelta, Weekday};
 
 macro_rules! impl_add_sub {
 	($base:ty, $ret:ty) => {
@@ -103,7 +104,7 @@ macro_rules! impl_add_sub {
 	};
 }
 
-/// Helper struct to hold calculated date components
+/// The year, month and day a delta resolves a source date to, before the exact duration.
 struct DateComponents {
 	year: i32,
 	month: u32,
@@ -167,11 +168,11 @@ impl RelativeDelta {
 		let year = year.checked_add(extra_years)?;
 		let month = MonthType::try_from(month_offset + 1).ok()?;
 
-		let day =
-			u32::from(num_days_in_month(year, month)).min(self.day().map_or(source.day(), u32::from));
+		let day = u32::from(days_in_month(year, month)).min(self.day().map_or(source.day(), u32::from));
+		let year = i32::try_from(year).ok()?;
 
 		Some(DateComponents {
-			year: year.try_into().ok()?,
+			year,
 			month: month.into(),
 			day,
 		})
@@ -191,9 +192,9 @@ impl RelativeDelta {
 	where
 		D: Datelike + CheckedAddDuration,
 	{
-		if let Some((weekday, nth)) = self.weekday() {
+		if let Some(weekday) = self.weekday() {
 			let current = Weekday::from(result.weekday());
-			let jump = chrono::TimeDelta::try_days(weekday.jump_days_from(current, nth))?;
+			let jump = chrono::TimeDelta::try_days(weekday.days_from(current))?;
 			result.checked_add_duration(jump)
 		}
 		else {
@@ -208,8 +209,6 @@ impl<Tz: chrono::TimeZone> ops::Add<&chrono::DateTime<Tz>> for &RelativeDelta {
 	/// # Panics
 	///
 	/// Panics if the resulting `DateTime` is invalid due to uncaught cases of invalid additions.
-	#[allow(clippy::cast_possible_truncation)]
-	#[allow(clippy::cast_sign_loss)]
 	fn add(self, rhs: &chrono::DateTime<Tz>) -> Self::Output {
 		self
 			.shift_datetime(rhs)
@@ -218,11 +217,8 @@ impl<Tz: chrono::TimeZone> ops::Add<&chrono::DateTime<Tz>> for &RelativeDelta {
 }
 
 impl RelativeDelta {
-	/// Add this calendar delta without panicking on an unrepresentable result.
-	///
-	/// Returns `None` if the resulting date is outside the range supported by
-	/// `chrono`, if a timezone transition makes the local time ambiguous, or if
-	/// the duration overflows.
+	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, a time
+	/// zone transition makes the local time ambiguous or nonexistent, or the duration overflows.
 	#[must_use]
 	fn shift_datetime<Tz: chrono::TimeZone>(
 		&self,
@@ -312,7 +308,7 @@ impl<Tz: chrono::TimeZone> ops::Add<RelativeDelta> for chrono::DateTime<Tz> {
 	}
 }
 
-/// Sub (non commutative)
+/// Subtracts the delta by adding its negation; unlike addition, only `date - delta` exists.
 impl<Tz: chrono::TimeZone> ops::Sub<&RelativeDelta> for &chrono::DateTime<Tz> {
 	type Output = chrono::DateTime<Tz>;
 
@@ -350,8 +346,6 @@ impl<Tz: chrono::TimeZone> ops::Sub<RelativeDelta> for chrono::DateTime<Tz> {
 impl ops::Add<&chrono::NaiveDateTime> for &RelativeDelta {
 	type Output = chrono::NaiveDateTime;
 
-	#[allow(clippy::cast_possible_truncation)]
-	#[allow(clippy::cast_sign_loss)]
 	fn add(self, rhs: &chrono::NaiveDateTime) -> Self::Output {
 		self
 			.shift_naive_datetime(rhs)
@@ -360,7 +354,7 @@ impl ops::Add<&chrono::NaiveDateTime> for &RelativeDelta {
 }
 
 impl RelativeDelta {
-	/// Add this calendar delta to a `chrono::NaiveDateTime` without panicking.
+	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
 	#[must_use]
 	fn shift_naive_datetime(&self, rhs: &chrono::NaiveDateTime) -> Option<chrono::NaiveDateTime> {
 		let DateComponents {
@@ -390,8 +384,6 @@ impl_add_sub!(chrono::NaiveDateTime, chrono::NaiveDateTime);
 impl ops::Add<&chrono::NaiveDate> for &RelativeDelta {
 	type Output = chrono::NaiveDate;
 
-	#[allow(clippy::cast_possible_truncation)]
-	#[allow(clippy::cast_sign_loss)]
 	fn add(self, rhs: &chrono::NaiveDate) -> Self::Output {
 		self
 			.shift_date(*rhs)
@@ -400,7 +392,7 @@ impl ops::Add<&chrono::NaiveDate> for &RelativeDelta {
 }
 
 impl RelativeDelta {
-	/// Add this calendar delta to a `chrono::NaiveDate` without panicking.
+	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
 	#[must_use]
 	fn shift_date(&self, rhs: chrono::NaiveDate) -> Option<chrono::NaiveDate> {
 		let DateComponents {
@@ -418,44 +410,6 @@ impl RelativeDelta {
 }
 
 impl_add_sub!(chrono::NaiveDate, chrono::NaiveDate);
-
-impl RelativeDelta {
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_date(&self, rhs: &chrono::NaiveDate) -> Option<chrono::NaiveDate> {
-		self.checked_add(rhs)
-	}
-
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_naive_datetime(
-		&self,
-		rhs: &chrono::NaiveDateTime,
-	) -> Option<chrono::NaiveDateTime> {
-		self.checked_add(rhs)
-	}
-
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_datetime<Tz: chrono::TimeZone>(
-		&self,
-		rhs: &chrono::DateTime<Tz>,
-	) -> Option<chrono::DateTime<Tz>> {
-		self.checked_add(rhs)
-	}
-}
 
 /// Converts chrono's weekday to the same day.
 impl From<chrono::Weekday> for Weekday {
@@ -490,56 +444,11 @@ impl<Tz: chrono::TimeZone> Shift for chrono::DateTime<Tz> {
 	}
 }
 
-impl TryFrom<RelativeDelta> for chrono::NaiveDateTime {
-	type Error = ConversionError;
-
-	fn try_from(rddt: RelativeDelta) -> Result<Self, Self::Error> {
-		let year = rddt.year().ok_or(ConversionError::MissingYear)?;
-		let year = year.try_into().map_err(|_| ConversionError::InvalidDate)?;
-		let month = rddt.month().ok_or(ConversionError::MissingMonth)?;
-		let day = rddt.day().ok_or(ConversionError::MissingDay)?;
-
-		let date = chrono::NaiveDate::from_ymd_opt(year, month.into(), day.into())
-			.ok_or(ConversionError::InvalidDate)?;
-
-		date
-			.and_hms_nano_opt(
-				u32::from(rddt.hour().unwrap_or(0)),
-				u32::from(rddt.minute().unwrap_or(0)),
-				u32::from(rddt.second().unwrap_or(0)),
-				rddt.nanosecond().unwrap_or(0),
-			)
-			.ok_or(ConversionError::InvalidTime)
-	}
-}
-
 #[cfg(test)]
 mod tests {
-	use chrono::{Datelike, Timelike};
 	use similar_asserts::assert_eq;
 
-	use crate::{ConversionError, RelativeDelta};
-
-	#[test]
-	fn test_try_from() -> anyhow::Result<()> {
-		let rddt = RelativeDelta::with_year(2020)
-			.and_month(4)
-			.and_day(28)
-			.and_hour(12)
-			.and_minute(35)
-			.and_second(48)
-			.build();
-
-		let naive_dt: chrono::NaiveDateTime = rddt.try_into()?;
-
-		assert_eq!(naive_dt.year(), 2020);
-		assert_eq!(naive_dt.month(), 4);
-		assert_eq!(naive_dt.day(), 28);
-		assert_eq!(naive_dt.hour(), 12);
-		assert_eq!(naive_dt.minute(), 35);
-		assert_eq!(naive_dt.second(), 48);
-		Ok(())
-	}
+	use crate::RelativeDelta;
 
 	#[test]
 	fn test_ergonomic_constructors_and_checked_add() {
@@ -568,30 +477,5 @@ mod tests {
 			assert_eq!(converted.num_days_from_monday(), expected);
 			day = day.succ();
 		}
-	}
-
-	#[test]
-	fn test_try_from_reports_the_failing_field() {
-		let missing_year = RelativeDelta::with_month(1).and_day(1).build();
-		assert_eq!(
-			chrono::NaiveDateTime::try_from(missing_year),
-			Err(ConversionError::MissingYear)
-		);
-		let out_of_range = RelativeDelta::with_year(1_000_000)
-			.and_month(1)
-			.and_day(1)
-			.build();
-		assert_eq!(
-			chrono::NaiveDateTime::try_from(out_of_range),
-			Err(ConversionError::InvalidDate)
-		);
-		let leap_day = RelativeDelta::with_year(2023)
-			.and_month(2)
-			.and_day(29)
-			.build();
-		assert_eq!(
-			chrono::NaiveDateTime::try_from(leap_day),
-			Err(ConversionError::InvalidDate)
-		);
 	}
 }
