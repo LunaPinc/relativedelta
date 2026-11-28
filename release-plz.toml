@@ -1,0 +1,6 @@
+# https://release-plz.dev/docs/config
+[workspace]
+# Release only when a release PR is merged, never because a version was bumped some other way.
+release_always = false
+# A version with a pre-release part, such as 1.0.0-rc.1, becomes a GitHub pre-release.
+git_release_type = "auto"
