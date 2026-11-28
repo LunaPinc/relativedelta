@@ -1,6 +1,6 @@
 [package]
 name = "relativedelta"
-version = "0.0.0-replace-me"
+version = "0.3.4"
 readme = "README.md"
 description = "Date rules as values, like Python's dateutil.relativedelta: set and shift dates by calendar months, years and weekdays, for jiff, time and chrono."
 keywords = ["dateutil", "calendar", "date-arithmetic", "jiff", "chrono"]
@@ -10,6 +10,7 @@ license = "MPL-2.0"
 repository = "https://github.com/LunaPinc/relativedelta"
 documentation = "https://docs.rs/relativedelta"
 categories = ["date-and-time", "no-std", "no-std::no-alloc"]
+publish = true
 # The source, its docs and the markdown it compiles as doctests; CI and tooling stay in the repo.
 include = ["/src", "/tests", "/docs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE"]
 

@@ -7,8 +7,6 @@ All notable changes to this crate. The format follows
 
 ## [Unreleased]
 
-## [1.0.0-rc.1] - 2026-11-27
-
 The release candidate for 1.0. The repository moved to
 [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
 
@@ -100,8 +98,6 @@ Added the `time` backend and put chrono behind the `chrono` feature, replaced `B
 
 The first release.
 
-[Unreleased]: https://github.com/LunaPinc/relativedelta/compare/v1.0.0-rc.1...HEAD
-[1.0.0-rc.1]: https://github.com/LunaPinc/relativedelta/compare/v0.3.4...v1.0.0-rc.1
 [0.3.4]: https://github.com/LunaPinc/relativedelta/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/LunaPinc/relativedelta/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/LunaPinc/relativedelta/compare/v0.3.1...v0.3.2
