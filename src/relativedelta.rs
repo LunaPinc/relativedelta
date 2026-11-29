@@ -1349,30 +1349,47 @@ mod tests {
 		);
 	}
 
+	/// The schema describes what serde writes, not the struct's layout: every written key is a
+	/// property, nothing is required because zero and unset fields are left out, and the weekday is
+	/// a `[weekday, n]` pair. This breaks if the `schemars` feature stops turning on `serde`.
 	#[test]
-	#[cfg(all(feature = "schemars", feature = "serde"))]
-	fn test_schemars_serde_compatibility() {
-		use schemars::JsonSchema;
-		use schemars::generate::SchemaGenerator;
+	#[cfg(feature = "schemars")]
+	fn test_schemars_schema_matches_serialized_shape() -> anyhow::Result<()> {
+		use std::collections::BTreeSet;
 
-		// Create instance and verify it can be serialized/deserialized while schema is defined
-		let rd = RelativeDelta::with_years(1)
+		use anyhow::Context;
+
+		let schema = serde_json::to_value(schemars::schema_for!(RelativeDelta))?;
+		let every_field = RelativeDelta::with_years(1)
 			.and_months(2)
 			.and_days(3)
 			.and_hours(4)
+			.and_minutes(5)
+			.and_seconds(6)
+			.and_nanoseconds(7)
+			.and_year(2020)
+			.and_month(1)
+			.and_day(2)
+			.and_hour(3)
+			.and_minute(4)
+			.and_second(5)
+			.and_nanosecond(6)
+			.and_weekday(Weekday::Tue.nth(2))
 			.build();
+		let written = serde_json::to_value(every_field)?;
 
-		// Verify schema generation doesn't fail
-		let mut generator = SchemaGenerator::default();
-		let schema = RelativeDelta::json_schema(&mut generator);
-		assert!(
-			schema.get("properties").is_some(),
-			"Schema should generate successfully with serde"
-		);
-
-		// Verify serialization works with schema available
-		let serialized = serde_json::to_string(&rd).unwrap();
-		let deserialized: RelativeDelta = serde_json::from_str(&serialized).unwrap();
-		assert_eq!(rd, deserialized, "Serde + Schemars should work together");
+		let properties = schema["properties"]
+			.as_object()
+			.context("the schema has no properties")?;
+		let written_keys = written
+			.as_object()
+			.context("a RelativeDelta is not written as an object")?
+			.keys()
+			.collect::<BTreeSet<_>>();
+		assert_eq!(written_keys, properties.keys().collect::<BTreeSet<_>>());
+		assert_eq!(schema.get("required"), None);
+		assert_eq!(written["weekday"], serde_json::json!(["Tue", 2]));
+		assert_eq!(schema["$defs"]["NthWeekday"]["type"], "array");
+		Ok(())
 	}
 }

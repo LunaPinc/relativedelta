@@ -553,7 +553,7 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(all(feature = "schemars", feature = "serde"))]
+	#[cfg(feature = "schemars")]
 	fn test_schemars_serde_compatibility() {
 		use schemars::JsonSchema;
 		use schemars::generate::SchemaGenerator;
