@@ -82,9 +82,55 @@ pub enum BuildError {
 	/// The absolute nanosecond is outside `0..=999_999_999`.
 	#[error("nanosecond {0} is outside 0..=999_999_999")]
 	Nanosecond(NanosecondType),
-	/// The named relative field overflowed `i64` while smaller units were carried into it.
+	/// The relative field overflowed `i64` while smaller units were carried into it.
 	#[error("{0} overflowed while smaller units were carried into it")]
-	Overflow(&'static str),
+	Overflow(Field),
+}
+
+/// A relative field of a [`RelativeDelta`], as [`BuildError::Overflow`] names it.
+///
+/// It displays as the field's name, as its getter and setters spell it.
+///
+/// # Examples
+///
+/// ```
+/// use relativedelta::{BuildError, Field, RelativeDelta};
+///
+/// let error = RelativeDelta::with_days(i64::MAX).and_hours(24).try_build().unwrap_err();
+/// assert_eq!(error, BuildError::Overflow(Field::Days));
+/// assert_eq!(Field::Days.to_string(), "days");
+/// ```
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Field {
+	/// [`RelativeDelta::years`].
+	Years,
+	/// [`RelativeDelta::months`].
+	Months,
+	/// [`RelativeDelta::days`].
+	Days,
+	/// [`RelativeDelta::hours`].
+	Hours,
+	/// [`RelativeDelta::minutes`].
+	Minutes,
+	/// [`RelativeDelta::seconds`].
+	Seconds,
+	/// [`RelativeDelta::nanoseconds`].
+	Nanoseconds,
+}
+
+impl core::fmt::Display for Field {
+	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+		f.write_str(match self {
+			Self::Years => "years",
+			Self::Months => "months",
+			Self::Days => "days",
+			Self::Hours => "hours",
+			Self::Minutes => "minutes",
+			Self::Seconds => "seconds",
+			Self::Nanoseconds => "nanoseconds",
+		})
+	}
 }
 
 /// Defines the builder setter `$method` for the field `$key`.
@@ -204,7 +250,7 @@ impl Builder {
 	pub fn try_build(&self) -> Result<RelativeDelta, BuildError> {
 		let mut delta = self.delta;
 		delta.check_absolutes()?;
-		delta.carry_relatives()?;
+		delta.carry_relatives().map_err(BuildError::Overflow)?;
 		Ok(delta)
 	}
 }
@@ -226,13 +272,11 @@ fn carry(
 	smaller: &mut i64,
 	larger: &mut i64,
 	per_larger: i64,
-	larger_name: &'static str,
-) -> Result<(), BuildError> {
+	larger_field: Field,
+) -> Result<(), Field> {
 	let carried = *smaller / per_larger;
 	*smaller %= per_larger;
-	*larger = larger
-		.checked_add(carried)
-		.ok_or(BuildError::Overflow(larger_name))?;
+	*larger = larger.checked_add(carried).ok_or(larger_field)?;
 	Ok(())
 }
 
@@ -530,7 +574,8 @@ impl RelativeDelta {
 	///
 	/// # Panics
 	///
-	/// When `years * 12 + months` overflows `i64`.
+	/// When `years * 12 + months` overflows `i64`; [`checked_total_months`](Self::checked_total_months)
+	/// returns `None` instead.
 	///
 	/// # Examples
 	///
@@ -541,13 +586,27 @@ impl RelativeDelta {
 	/// ```
 	#[must_use]
 	pub fn total_months(&self) -> i64 {
-		let years_as_months = self
-			.years
-			.checked_mul(MONTHS_PER_YEAR)
-			.unwrap_or_else(|| overflowed("total_months", "converting years to months"));
-		years_as_months
-			.checked_add(self.months)
-			.unwrap_or_else(|| overflowed("total_months", "adding months to years"))
+		self
+			.checked_total_months()
+			.unwrap_or_else(|| panic!("total_months overflowed i64 for {} years", self.years))
+	}
+
+	/// Returns the relative years and months together, as months, or `None` when that overflows
+	/// `i64`.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// # use relativedelta::RelativeDelta;
+	/// assert_eq!(RelativeDelta::with_years(2).and_months(6).build().checked_total_months(), Some(30));
+	/// assert_eq!(RelativeDelta::with_years(i64::MAX).build().checked_total_months(), None);
+	/// ```
+	#[must_use]
+	pub const fn checked_total_months(&self) -> Option<i64> {
+		match self.years.checked_mul(MONTHS_PER_YEAR) {
+			Some(years_as_months) => years_as_months.checked_add(self.months),
+			None => None,
+		}
 	}
 
 	/// Returns whether no field is set, so that applying the delta changes nothing.
@@ -576,28 +635,33 @@ impl RelativeDelta {
 	}
 
 	/// Carries each relative field into the next larger unit, from nanoseconds up to days, and
-	/// from months to years.
-	fn carry_relatives(&mut self) -> Result<(), BuildError> {
+	/// from months to years, or returns the field that overflowed.
+	fn carry_relatives(&mut self) -> Result<(), Field> {
 		carry(
 			&mut self.nanoseconds,
 			&mut self.seconds,
 			NANOSECONDS_PER_SECOND,
-			"seconds",
+			Field::Seconds,
 		)?;
 		carry(
 			&mut self.seconds,
 			&mut self.minutes,
 			SECONDS_PER_MINUTE,
-			"minutes",
+			Field::Minutes,
 		)?;
 		carry(
 			&mut self.minutes,
 			&mut self.hours,
 			MINUTES_PER_HOUR,
-			"hours",
+			Field::Hours,
 		)?;
-		carry(&mut self.hours, &mut self.days, HOURS_PER_DAY, "days")?;
-		carry(&mut self.months, &mut self.years, MONTHS_PER_YEAR, "years")
+		carry(&mut self.hours, &mut self.days, HOURS_PER_DAY, Field::Days)?;
+		carry(
+			&mut self.months,
+			&mut self.years,
+			MONTHS_PER_YEAR,
+			Field::Years,
+		)
 	}
 }
 
@@ -741,33 +805,236 @@ mod serialized {
 /// Panics because the relative field `field` overflowed `i64` while `doing` something.
 #[cold]
 #[track_caller]
-fn overflowed(field: &str, doing: &str) -> ! {
+fn overflowed(field: Field, doing: &str) -> ! {
 	panic!("{field} overflowed {doing}")
 }
 
-/// Returns `-value`, or panics naming `field` when it overflows.
-#[track_caller]
-fn negated(value: i64, field: &str) -> i64 {
-	value
-		.checked_neg()
-		.unwrap_or_else(|| overflowed(field, "negating a RelativeDelta"))
+/// Returns `-value`, or `field` when it overflows.
+fn negated(value: i64, field: Field) -> Result<i64, Field> {
+	value.checked_neg().ok_or(field)
 }
 
-/// Returns `value` truncated toward zero, or panics naming `field` when it is not a finite number
-/// that fits `i64`.
-#[track_caller]
+/// Returns `value` truncated toward zero, or `field` when it is not a finite number that fits
+/// `i64`.
 #[allow(
 	clippy::cast_possible_truncation,
 	reason = "the range check above makes the conversion exact"
 )]
-fn whole(value: f64, field: &str) -> i64 {
+fn truncated(value: f64, field: Field) -> Result<i64, Field> {
 	// i64::MIN, -2^63, is exact in f64; 2^63 is the first value past i64::MAX.
 	const LOWEST: f64 = -9_223_372_036_854_775_808.0;
 	let whole = FloatCore::trunc(value);
-	if !(LOWEST..-LOWEST).contains(&whole) {
-		overflowed(field, "scaling a RelativeDelta");
+	if (LOWEST..-LOWEST).contains(&whole) {
+		Ok(whole as i64)
 	}
-	whole as i64
+	else {
+		Err(field)
+	}
+}
+
+/// Returns `months` truncated toward zero, except that a value within a billionth of a whole
+/// number counts as that number, so that `1/12` of a year is one month despite float rounding.
+fn whole_months(months: f64) -> Result<i64, Field> {
+	const TOLERANCE: f64 = 1e-9;
+	let nearest = FloatCore::round(months);
+	let snapped = if FloatCore::abs(months - nearest) < TOLERANCE {
+		nearest
+	}
+	else {
+		months
+	};
+	truncated(snapped, Field::Months)
+}
+
+/// How `+` and `-` combine two deltas, after dateutil's `__add__` and `__sub__`.
+#[derive(Clone, Copy)]
+enum Combination {
+	Sum,
+	Difference,
+}
+
+impl Combination {
+	/// Returns what the combination does, for a panic message.
+	const fn doing(self) -> &'static str {
+		match self {
+			Self::Sum => "adding two RelativeDeltas",
+			Self::Difference => "subtracting two RelativeDeltas",
+		}
+	}
+
+	/// Returns the relative field `field` of the result, or `field` when it overflows.
+	fn relative(self, lhs: i64, rhs: i64, field: Field) -> Result<i64, Field> {
+		let combined = match self {
+			Self::Sum => lhs.checked_add(rhs),
+			Self::Difference => lhs.checked_sub(rhs),
+		};
+		combined.ok_or(field)
+	}
+
+	/// Returns an absolute field or the weekday of the result: from the right operand of `+` and
+	/// the left operand of `-` where it is set there, and from the other operand otherwise.
+	fn absolute<T>(self, lhs: Option<T>, rhs: Option<T>) -> Option<T> {
+		match self {
+			Self::Sum => rhs.or(lhs),
+			Self::Difference => lhs.or(rhs),
+		}
+	}
+
+	/// Returns `lhs` combined with `rhs`, or the relative field that overflowed.
+	fn try_apply(self, lhs: &RelativeDelta, rhs: &RelativeDelta) -> Result<RelativeDelta, Field> {
+		let mut delta = RelativeDelta {
+			years: self.relative(lhs.years, rhs.years, Field::Years)?,
+			months: self.relative(lhs.months, rhs.months, Field::Months)?,
+			days: self.relative(lhs.days, rhs.days, Field::Days)?,
+			hours: self.relative(lhs.hours, rhs.hours, Field::Hours)?,
+			minutes: self.relative(lhs.minutes, rhs.minutes, Field::Minutes)?,
+			seconds: self.relative(lhs.seconds, rhs.seconds, Field::Seconds)?,
+			nanoseconds: self.relative(lhs.nanoseconds, rhs.nanoseconds, Field::Nanoseconds)?,
+			year: self.absolute(lhs.year, rhs.year),
+			month: self.absolute(lhs.month, rhs.month),
+			day: self.absolute(lhs.day, rhs.day),
+			hour: self.absolute(lhs.hour, rhs.hour),
+			minute: self.absolute(lhs.minute, rhs.minute),
+			second: self.absolute(lhs.second, rhs.second),
+			nanosecond: self.absolute(lhs.nanosecond, rhs.nanosecond),
+			weekday: self.absolute(lhs.weekday, rhs.weekday),
+		};
+		delta.carry_relatives()?;
+		Ok(delta)
+	}
+
+	/// Returns `lhs` combined with `rhs`, or panics naming the relative field that overflowed.
+	#[track_caller]
+	fn apply(self, lhs: &RelativeDelta, rhs: &RelativeDelta) -> RelativeDelta {
+		self
+			.try_apply(lhs, rhs)
+			.unwrap_or_else(|field| overflowed(field, self.doing()))
+	}
+}
+
+/// Moves a delta by another delta, so that [`RelativeDelta::checked_add`] adds two deltas.
+impl crate::shift::sealed::Shift for RelativeDelta {
+	fn checked_shift(&self, delta: &RelativeDelta) -> Option<Self> {
+		Combination::Sum.try_apply(delta, self).ok()
+	}
+}
+
+impl RelativeDelta {
+	/// Returns the delta with every relative field negated, or the field that overflowed.
+	fn try_neg(&self) -> Result<Self, Field> {
+		Ok(Self {
+			years: negated(self.years, Field::Years)?,
+			months: negated(self.months, Field::Months)?,
+			days: negated(self.days, Field::Days)?,
+			hours: negated(self.hours, Field::Hours)?,
+			minutes: negated(self.minutes, Field::Minutes)?,
+			seconds: negated(self.seconds, Field::Seconds)?,
+			nanoseconds: negated(self.nanoseconds, Field::Nanoseconds)?,
+			..*self
+		})
+	}
+
+	/// Returns the delta with each relative field multiplied by `factor`, or the field that
+	/// overflowed.
+	///
+	/// The fraction of a year is carried into months, and the fraction of a day into hours,
+	/// minutes, seconds and nanoseconds, so `with_years(1) * 0.5` is 6 months. Each carried amount
+	/// is truncated toward zero except the nanoseconds, which are rounded to the nearest, so float
+	/// rounding cannot turn 7h12m into 7h11m59.999999999s. A fraction of a month is dropped,
+	/// because a month has no fixed number of days. dateutil truncates every field instead; see
+	/// `DECISIONS.md`. The absolute fields and the weekday are kept.
+	#[allow(
+		clippy::cast_precision_loss,
+		reason = "relative fields beyond 2^53 are far outside any calendar"
+	)]
+	fn try_mul(&self, factor: f64) -> Result<Self, Field> {
+		let years = self.years as f64 * factor;
+		let months = self.months as f64 * factor + FloatCore::fract(years) * MONTHS_PER_YEAR as f64;
+		let days = self.days as f64 * factor;
+		let hours = self.hours as f64 * factor + FloatCore::fract(days) * HOURS_PER_DAY as f64;
+		let minutes = self.minutes as f64 * factor + FloatCore::fract(hours) * MINUTES_PER_HOUR as f64;
+		let seconds =
+			self.seconds as f64 * factor + FloatCore::fract(minutes) * SECONDS_PER_MINUTE as f64;
+		let nanoseconds =
+			self.nanoseconds as f64 * factor + FloatCore::fract(seconds) * NANOSECONDS_PER_SECOND as f64;
+		let mut scaled = Self {
+			years: truncated(years, Field::Years)?,
+			months: whole_months(months)?,
+			days: truncated(days, Field::Days)?,
+			hours: truncated(hours, Field::Hours)?,
+			minutes: truncated(minutes, Field::Minutes)?,
+			seconds: truncated(seconds, Field::Seconds)?,
+			nanoseconds: truncated(FloatCore::round(nanoseconds), Field::Nanoseconds)?,
+			..*self
+		};
+		scaled.carry_relatives()?;
+		Ok(scaled)
+	}
+
+	/// Returns `self - rhs`, or `None` when a relative field overflows `i64`.
+	///
+	/// The absolute fields and the weekday come from `self` where they are set and from `rhs`
+	/// otherwise, as with the `-` operator.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// # use relativedelta::RelativeDelta;
+	/// let week = RelativeDelta::with_days(7).build();
+	/// assert_eq!(week.checked_sub(&RelativeDelta::with_days(2).build()), Some(RelativeDelta::with_days(5).build()));
+	/// assert_eq!(RelativeDelta::with_days(i64::MIN).build().checked_sub(&RelativeDelta::with_days(1).build()), None);
+	/// ```
+	#[must_use]
+	pub fn checked_sub(&self, rhs: &Self) -> Option<Self> {
+		Combination::Difference.try_apply(self, rhs).ok()
+	}
+
+	/// Returns `-self`, or `None` when a relative field is `i64::MIN`.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// # use relativedelta::RelativeDelta;
+	/// assert_eq!(RelativeDelta::with_days(2).build().checked_neg(), Some(RelativeDelta::with_days(-2).build()));
+	/// assert_eq!(RelativeDelta::with_days(i64::MIN).build().checked_neg(), None);
+	/// ```
+	#[must_use]
+	pub fn checked_neg(&self) -> Option<Self> {
+		self.try_neg().ok()
+	}
+
+	/// Returns `self * factor`, or `None` when a scaled relative field is NaN, infinite or outside
+	/// `i64`.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// # use relativedelta::RelativeDelta;
+	/// assert_eq!(RelativeDelta::with_years(1).build().checked_mul(0.5), Some(RelativeDelta::with_months(6).build()));
+	/// assert_eq!(RelativeDelta::with_years(1).build().checked_mul(f64::INFINITY), None);
+	/// ```
+	#[must_use]
+	pub fn checked_mul(&self, factor: f64) -> Option<Self> {
+		self.try_mul(factor).ok()
+	}
+
+	/// Returns `self / divisor`, or `None` when the divisor is zero or multiplying by its
+	/// reciprocal overflows.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// # use relativedelta::RelativeDelta;
+	/// assert_eq!(RelativeDelta::with_days(3).build().checked_div(2.0), Some(RelativeDelta::with_days(1).and_hours(12).build()));
+	/// assert_eq!(RelativeDelta::with_days(3).build().checked_div(0.0), None);
+	/// ```
+	#[must_use]
+	pub fn checked_div(&self, divisor: f64) -> Option<Self> {
+		if divisor == 0.0 {
+			return None;
+		}
+		self.checked_mul(divisor.recip())
+	}
 }
 
 /// Returns the negated delta: every relative field negated, the absolute fields and the weekday
@@ -775,21 +1042,14 @@ fn whole(value: f64, field: &str) -> i64 {
 ///
 /// # Panics
 ///
-/// When a relative field is `i64::MIN`.
+/// When a relative field is `i64::MIN`; [`RelativeDelta::checked_neg`] returns `None` instead.
 impl ops::Neg for RelativeDelta {
 	type Output = Self;
 
 	fn neg(self) -> Self {
-		Self {
-			years: negated(self.years, "years"),
-			months: negated(self.months, "months"),
-			days: negated(self.days, "days"),
-			hours: negated(self.hours, "hours"),
-			minutes: negated(self.minutes, "minutes"),
-			seconds: negated(self.seconds, "seconds"),
-			nanoseconds: negated(self.nanoseconds, "nanoseconds"),
-			..self
-		}
+		self
+			.try_neg()
+			.unwrap_or_else(|field| overflowed(field, "negating a RelativeDelta"))
 	}
 }
 
@@ -802,57 +1062,6 @@ impl ops::Neg for &RelativeDelta {
 	}
 }
 
-/// How `+` and `-` combine two deltas, after dateutil's `__add__` and `__sub__`.
-#[derive(Clone, Copy)]
-enum Combination {
-	Sum,
-	Difference,
-}
-
-impl Combination {
-	/// Returns the relative field `field` of the result, or panics naming it when it overflows.
-	#[track_caller]
-	fn relative(self, lhs: i64, rhs: i64, field: &str) -> i64 {
-		let (combined, doing) = match self {
-			Self::Sum => (lhs.checked_add(rhs), "adding two RelativeDeltas"),
-			Self::Difference => (lhs.checked_sub(rhs), "subtracting two RelativeDeltas"),
-		};
-		combined.unwrap_or_else(|| overflowed(field, doing))
-	}
-
-	/// Returns an absolute field or the weekday of the result: from the right operand of `+` and
-	/// the left operand of `-` where it is set there, and from the other operand otherwise.
-	fn absolute<T>(self, lhs: Option<T>, rhs: Option<T>) -> Option<T> {
-		match self {
-			Self::Sum => rhs.or(lhs),
-			Self::Difference => lhs.or(rhs),
-		}
-	}
-
-	/// Returns `lhs` combined with `rhs`.
-	fn apply(self, lhs: &RelativeDelta, rhs: &RelativeDelta) -> RelativeDelta {
-		RelativeDelta {
-			years: self.relative(lhs.years, rhs.years, "years"),
-			months: self.relative(lhs.months, rhs.months, "months"),
-			days: self.relative(lhs.days, rhs.days, "days"),
-			hours: self.relative(lhs.hours, rhs.hours, "hours"),
-			minutes: self.relative(lhs.minutes, rhs.minutes, "minutes"),
-			seconds: self.relative(lhs.seconds, rhs.seconds, "seconds"),
-			nanoseconds: self.relative(lhs.nanoseconds, rhs.nanoseconds, "nanoseconds"),
-			year: self.absolute(lhs.year, rhs.year),
-			month: self.absolute(lhs.month, rhs.month),
-			day: self.absolute(lhs.day, rhs.day),
-			hour: self.absolute(lhs.hour, rhs.hour),
-			minute: self.absolute(lhs.minute, rhs.minute),
-			second: self.absolute(lhs.second, rhs.second),
-			nanosecond: self.absolute(lhs.nanosecond, rhs.nanosecond),
-			weekday: self.absolute(lhs.weekday, rhs.weekday),
-		}
-		.builder()
-		.build()
-	}
-}
-
 impl_op_ex!(+
 	/// Returns the sum of the relative fields, taking each absolute field and the weekday from
 	/// `rhs` where it is set and from `self` otherwise, like dateutil.
@@ -860,7 +1069,7 @@ impl_op_ex!(+
 	/// # Panics
 	///
 	/// When a relative field of the sum overflows `i64`, or when carrying it into the next unit
-	/// does; the message names the field.
+	/// does; the message names the field. [`RelativeDelta::checked_add`] returns `None` instead.
 	|lhs: &RelativeDelta, rhs: &RelativeDelta| -> RelativeDelta { Combination::Sum.apply(lhs, rhs) }
 );
 
@@ -871,55 +1080,28 @@ impl_op_ex!(
 	/// # Panics
 	///
 	/// When a relative field of the difference overflows `i64`, or when carrying it into the next
-	/// unit does; the message names the field.
+	/// unit does; the message names the field. [`RelativeDelta::checked_sub`] returns `None`
+	/// instead.
 	|lhs: &RelativeDelta, rhs: &RelativeDelta| -> RelativeDelta {
 		Combination::Difference.apply(lhs, rhs)
 	}
 );
 
-/// Returns `delta` with each relative field multiplied by `factor` and truncated toward zero.
-///
-/// The fraction of a year is carried into months, and the fraction of a day into hours, minutes,
-/// seconds and nanoseconds, so `with_years(1) * 0.5` is 6 months. A fraction of a month is
-/// dropped, because a month has no fixed number of days. dateutil truncates every field instead;
-/// see `DECISIONS.md`. The absolute fields and the weekday are kept.
-#[allow(
-	clippy::cast_precision_loss,
-	reason = "relative fields beyond 2^53 are far outside any calendar"
-)]
-fn mul(delta: &RelativeDelta, factor: f64) -> RelativeDelta {
-	let years = delta.years as f64 * factor;
-	let months = delta.months as f64 * factor + FloatCore::fract(years) * MONTHS_PER_YEAR as f64;
-	let days = delta.days as f64 * factor;
-	let hours = delta.hours as f64 * factor + FloatCore::fract(days) * HOURS_PER_DAY as f64;
-	let minutes = delta.minutes as f64 * factor + FloatCore::fract(hours) * MINUTES_PER_HOUR as f64;
-	let seconds =
-		delta.seconds as f64 * factor + FloatCore::fract(minutes) * SECONDS_PER_MINUTE as f64;
-	let nanoseconds =
-		delta.nanoseconds as f64 * factor + FloatCore::fract(seconds) * NANOSECONDS_PER_SECOND as f64;
-	let scaled = RelativeDelta {
-		years: whole(years, "years"),
-		months: whole(months, "months"),
-		days: whole(days, "days"),
-		hours: whole(hours, "hours"),
-		minutes: whole(minutes, "minutes"),
-		seconds: whole(seconds, "seconds"),
-		nanoseconds: whole(nanoseconds, "nanoseconds"),
-		..*delta
-	};
-	scaled.builder().build()
-}
-
 impl_op_ex_commutative!(
-	*/// Returns the delta with each relative field multiplied by the factor and truncated toward
-	/// zero. The fraction of a year carries into months and the fraction of a day into hours and
-	/// smaller units; the fraction of a month is dropped. The absolute fields and the weekday are
-	/// kept.
+	*/// Returns the delta with each relative field multiplied by the factor. The fraction of a year
+	/// carries into months and the fraction of a day into hours and smaller units, down to the
+	/// nearest nanosecond; the fraction of a month is dropped. The absolute fields and the weekday
+	/// are kept.
 	///
 	/// # Panics
 	///
 	/// When a scaled relative field is NaN, infinite or outside `i64`; the message names the field.
-	|lhs: &RelativeDelta, rhs: f64| -> RelativeDelta { mul(lhs, rhs) }
+	/// [`RelativeDelta::checked_mul`] returns `None` instead.
+	|lhs: &RelativeDelta, rhs: f64| -> RelativeDelta {
+		lhs
+			.try_mul(rhs)
+			.unwrap_or_else(|field| overflowed(field, "scaling a RelativeDelta"))
+	}
 );
 
 impl_op_ex!(/
@@ -927,7 +1109,8 @@ impl_op_ex!(/
 	///
 	/// # Panics
 	///
-	/// When the divisor is zero, or when multiplying panics.
+	/// When the divisor is zero, or when multiplying panics. [`RelativeDelta::checked_div`]
+	/// returns `None` instead.
 	|lhs: &RelativeDelta, rhs: f64| -> RelativeDelta {
 		assert!(rhs != 0.0, "divided a RelativeDelta by zero");
 		lhs * rhs.recip()
@@ -1107,6 +1290,82 @@ mod tests {
 	}
 
 	#[test]
+	fn test_checked_ops_match_the_operators() {
+		let (lhs, rhs) = absolutes_on_both_sides();
+		assert_eq!(lhs.checked_add(&rhs), Some(lhs + rhs));
+		assert_eq!(lhs.checked_sub(&rhs), Some(lhs - rhs));
+		assert_eq!(lhs.checked_neg(), Some(-lhs));
+		assert_eq!(lhs.checked_mul(1.5), Some(lhs * 1.5));
+		assert_eq!(lhs.checked_div(4.0), Some(lhs / 4.0));
+	}
+
+	#[test]
+	fn test_checked_ops_return_none_where_the_operators_panic() {
+		let max_days = RelativeDelta::with_days(i64::MAX).build();
+		let min_days = RelativeDelta::with_days(i64::MIN).build();
+		let one_day = RelativeDelta::with_days(1).build();
+		assert_eq!(max_days.checked_add(&one_day), None);
+		assert_eq!(min_days.checked_sub(&one_day), None);
+		assert_eq!(min_days.checked_neg(), None);
+		assert_eq!(max_days.checked_mul(2.0), None);
+		assert_eq!(one_day.checked_mul(f64::NAN), None);
+		assert_eq!(one_day.checked_div(0.0), None);
+		assert_eq!(one_day.checked_div(-0.0), None);
+		// 23 hours plus 1 hour carries into days, which overflow.
+		let max_days_and_hours = RelativeDelta::with_days(i64::MAX).and_hours(23).build();
+		assert_eq!(
+			max_days_and_hours.checked_add(&RelativeDelta::with_hours(1).build()),
+			None
+		);
+	}
+
+	#[test]
+	fn test_mul_rounds_float_error_away() {
+		// 0.3 of a day is 7h12m; truncating each unit in turn gave 7h11m59.999999999s.
+		assert_eq!(
+			RelativeDelta::with_days(1).build() * 0.3,
+			RelativeDelta::with_hours(7).and_minutes(12).build()
+		);
+		// A twelfth of a year is a month, though 1/12 * 12 is 0.9999999999999999 in f64.
+		assert_eq!(
+			RelativeDelta::with_years(1).build() * (1.0 / 12.0),
+			RelativeDelta::with_months(1).build()
+		);
+		assert_eq!(
+			RelativeDelta::with_years(-1).build() * (1.0 / 12.0),
+			RelativeDelta::with_months(-1).build()
+		);
+		// Large amounts scale exactly.
+		assert_eq!(
+			RelativeDelta::with_hours(1_000_000_000_000).build() * 0.5,
+			RelativeDelta::with_hours(500_000_000_000).build()
+		);
+	}
+
+	#[test]
+	fn test_field_displays_as_its_getter() {
+		let names = [
+			Field::Years,
+			Field::Months,
+			Field::Days,
+			Field::Hours,
+			Field::Minutes,
+			Field::Seconds,
+			Field::Nanoseconds,
+		]
+		.map(|field| field.to_string());
+		assert_eq!(names, [
+			"years",
+			"months",
+			"days",
+			"hours",
+			"minutes",
+			"seconds",
+			"nanoseconds"
+		]);
+	}
+
+	#[test]
 	fn test_sub_reaches_a_result_whose_negated_operand_overflows() {
 		let lhs = RelativeDelta::with_years(-1).build();
 		let rhs = RelativeDelta::with_years(i64::MIN).build();
@@ -1127,7 +1386,7 @@ mod tests {
 	}
 
 	#[test]
-	#[should_panic(expected = "total_months overflowed converting years to months")]
+	#[should_panic(expected = "total_months overflowed i64")]
 	fn test_total_months_panics_on_overflow() {
 		let _ = RelativeDelta::with_years(i64::MAX).build().total_months();
 	}
@@ -1218,7 +1477,7 @@ mod tests {
 	#[test]
 	fn test_try_build_reports_carry_overflow() {
 		let overflowing = RelativeDelta::with_days(i64::MAX).and_hours(24).try_build();
-		assert_eq!(overflowing, Err(BuildError::Overflow("days")));
+		assert_eq!(overflowing, Err(BuildError::Overflow(Field::Days)));
 	}
 
 	#[test]

@@ -56,8 +56,8 @@ assert_eq!(one_day.checked_add(&jiff::civil::Date::MAX), None);
 )]
 //! # Modules
 //!
-//! - [`relativedelta`]: [`RelativeDelta`], its [`Builder`](relativedelta::Builder), [`BuildError`]
-//!   and the arithmetic between rules.
+//! - [`relativedelta`]: [`RelativeDelta`], its [`Builder`](relativedelta::Builder), [`BuildError`],
+//!   [`Field`] and the arithmetic between rules.
 //! - [`weekday`]: [`Weekday`], [`NthWeekday`] and their conversions.
 //!
 //! # Feature flags
@@ -114,7 +114,7 @@ mod jiff_impl;
 /// The backend-independent [`Shift`] trait behind [`RelativeDelta::checked_add`].
 mod shift;
 
-pub use crate::relativedelta::{BuildError, RelativeDelta};
+pub use crate::relativedelta::{BuildError, Field, RelativeDelta};
 pub use crate::shift::Shift;
 
 #[cfg(test)]

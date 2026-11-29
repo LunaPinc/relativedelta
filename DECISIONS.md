@@ -43,6 +43,11 @@ code built on 0.3 relies on it. A fraction of a month is dropped, because a mont
 number of days to carry it into. 0.3 kept it in `months_f`, which no backend ever applied, so
 dropping it changes no date. Division multiplies by the reciprocal, as in dateutil.
 
+Carrying each unit's fraction into the next lets float error show: a day times 0.3 came out as
+7h11m59.999999999s. The nanoseconds are therefore rounded to the nearest instead of truncated, and
+the carry turns a billion of them back into whole seconds, minutes and hours; a month count within
+a billionth of a whole number counts as that number, so a twelfth of a year is one month.
+
 ## The jiff feature is `jiff-1`
 
 The backend features name the backend's major version, so that a new major version arrives as a
@@ -63,3 +68,11 @@ The JSON schema is derived from the `serde` attributes, and the serialized shape
 `Fields` struct, which exists only with `serde`. Without it, schemars would describe the type's
 layout instead: every relative field required and the weekday as an object, which matches no JSON
 this crate writes. schemars depends on serde already, so the feature adds no crate.
+
+## Arithmetic between rules panics, with `checked_*` beside it
+
+The standards keep production paths free of panics. `+`, `-`, negation, `*`, `/` and
+`total_months` panic when an `i64` field overflows, as std's integer operators do, because an
+operator has no way to return an error and the overflow needs amounts far beyond any calendar.
+Each has a `checked_*` method that returns `None` instead, also like std, and `try_build` and
+`checked_add` are the fallible paths for building and applying a rule.

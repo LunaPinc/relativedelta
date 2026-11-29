@@ -133,7 +133,9 @@ Rules combine like dateutil's. `+` and `-` combine the relative fields; an absol
 both sides comes from the right operand of `+` and the left operand of `-`. Negation and
 multiplication keep the absolute fields. Multiplying carries a fractional year into months and a
 fractional day into hours, so `with_years(1) * 0.5` is six months; a fractional month is dropped,
-because a month has no fixed number of days.
+because a month has no fixed number of days. The operators panic when a field overflows `i64`;
+`checked_add`, `checked_sub`, `checked_neg`, `checked_mul` and `checked_div` return `None`
+instead.
 
 ```rust
 use relativedelta::RelativeDelta;

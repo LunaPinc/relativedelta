@@ -15,8 +15,8 @@ pub(crate) mod sealed {
 	}
 }
 
-/// A date or date-time type that a [`RelativeDelta`] can be added to with
-/// [`RelativeDelta::checked_add`].
+/// A type that a [`RelativeDelta`] can be added to with [`RelativeDelta::checked_add`]: a date or
+/// date-time type, or another [`RelativeDelta`].
 ///
 /// The trait is sealed: this crate implements it for each supported type, depending on the
 /// enabled features.
@@ -26,6 +26,7 @@ pub(crate) mod sealed {
 ///   `time::UtcDateTime`.
 /// - **`jiff-1`**: `jiff::civil::Date`, `jiff::civil::DateTime`, `jiff::Timestamp` and
 ///   `jiff::ZonedDateTime`.
+/// - **always**: [`RelativeDelta`], where adding is the `+` between two rules.
 ///
 /// Code that calls [`RelativeDelta::checked_add`] or the `+`/`-` operators compiles unchanged
 /// when switching between these backends.
@@ -47,6 +48,17 @@ impl RelativeDelta {
 	///
 	/// Returns `None` if the result is outside the range of `T`, if a time zone transition makes the
 	/// resulting local time ambiguous or nonexistent, or if a duration overflows.
+	///
+	/// With another [`RelativeDelta`] as `rhs`, it returns `self + rhs`, or `None` when a relative
+	/// field overflows `i64`:
+	///
+	/// ```
+	/// use relativedelta::RelativeDelta;
+	///
+	/// let one_day = RelativeDelta::with_days(1).build();
+	/// assert_eq!(one_day.checked_add(&one_day), Some(RelativeDelta::with_days(2).build()));
+	/// assert_eq!(RelativeDelta::with_days(i64::MAX).build().checked_add(&one_day), None);
+	/// ```
 	#[cfg_attr(
 		feature = "jiff-1",
 		doc = r"

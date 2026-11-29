@@ -145,7 +145,9 @@ These compile unchanged but can give different results. Check code that relies o
   already did for out-of-range dates.
 - **Arithmetic between rules panics on overflow in every build.** `+`, `-`, negation, `*`, `/`
   and `total_months` used to wrap silently in release builds when an `i64` field overflowed; they
-  now panic with a message naming the field. Dividing by zero panics too.
+  now panic with a message naming the field. Dividing by zero panics too. `checked_add`,
+  `checked_sub`, `checked_neg`, `checked_mul`, `checked_div` and `checked_total_months` return
+  `None` instead.
 
 ## Licence
 

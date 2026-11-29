@@ -17,7 +17,10 @@ The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/rel
   trait, so the same code works with any backend.
 - `NthWeekday`, the nth occurrence of a weekday, built with `Weekday::nth` or from a plain
   `Weekday`.
-- `Builder::try_build` and its `#[non_exhaustive]` error, `BuildError`.
+- `Builder::try_build` and its `#[non_exhaustive]` error, `BuildError`, whose `Overflow` variant
+  names the relative field as a `Field`.
+- `checked_sub`, `checked_neg`, `checked_mul`, `checked_div` and `checked_total_months`, which
+  return `None` where the operators and `total_months` panic; `checked_add` also adds two rules.
 - `Eq` and `Hash` for `RelativeDelta`; `PartialEq`, `Eq`, `Hash` and `Copy` for `Builder`.
 - `TryFrom<u8> for Weekday` with the error `InvalidWeekday`, and `From` for `chrono::Weekday`,
   `time::Weekday` and `jiff::civil::Weekday`.
@@ -35,11 +38,14 @@ The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/rel
 - Deserializing an invalid rule, such as `month: 13`, returns an error instead of panicking.
 - `a + b` combines absolute fields and the weekday like dateutil: the right operand wins where
   both are set. `a - b` prefers the left operand. Both used to drop them.
-- Multiplying a rule keeps its weekday. A fraction of a month left over by multiplying is dropped.
+- Multiplying a rule keeps its weekday. A fraction of a month left over by multiplying is dropped,
+  and the nanoseconds are rounded to the nearest instead of truncated, so `with_days(1) * 0.3` is
+  7h12m rather than 7h11m59.999999999s.
 - A weekday jump counts the date itself as the first occurrence, in both directions, and treats an
   `nth` of 0 as 1, as dateutil does.
 - `+`, `-`, negation, `*`, `/` and `total_months` panic with a message naming the field when an
-  `i64` field overflows, in every build; they used to wrap in release builds.
+  `i64` field overflows, in every build; they used to wrap in release builds. Each has a
+  `checked_*` form that returns `None` instead.
 - The `schemars` feature turns on `serde`.
 - The licence is `MPL-2.0` (was `MPL-2.0+`).
 
