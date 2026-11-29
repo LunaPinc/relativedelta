@@ -208,7 +208,7 @@ impl<Tz: chrono::TimeZone> ops::Add<&chrono::DateTime<Tz>> for &RelativeDelta {
 
 	/// # Panics
 	///
-	/// Panics if the resulting `DateTime` is invalid due to uncaught cases of invalid additions.
+	/// When [`RelativeDelta::checked_add`] would return `None`.
 	fn add(self, rhs: &chrono::DateTime<Tz>) -> Self::Output {
 		self
 			.shift_datetime(rhs)

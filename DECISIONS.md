@@ -56,3 +56,10 @@ belief that jiff was at 0.2; jiff is at 1.x, so the feature is `jiff-1`, with `c
 deserializing validates through `Builder::try_build` and returns its error instead of panicking,
 and `Builder` needs no public `Deserialize`. The struct repeats the field list once more; in
 return, the shape users store is defined in one place, apart from the type's layout.
+
+## `schemars` turns on `serde`
+
+The JSON schema is derived from the `serde` attributes, and the serialized shape is the private
+`Fields` struct, which exists only with `serde`. Without it, schemars would describe the type's
+layout instead: every relative field required and the weekday as an object, which matches no JSON
+this crate writes. schemars depends on serde already, so the feature adds no crate.
