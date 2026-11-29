@@ -192,8 +192,8 @@ mod markdown_doctests {
 	#[doc = include_str!("../docs/vs-duration.md")]
 	struct VsDuration;
 
-	#[doc = include_str!("../docs/migrating-to-1.0.md")]
-	struct MigratingTo1;
+	#[doc = include_str!("../docs/migrating-to-0.4.md")]
+	struct MigratingTo04;
 
 	#[doc = include_str!("../docs/from-chronoutil.md")]
 	struct FromChronoutil;

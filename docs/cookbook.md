@@ -408,13 +408,13 @@ Enable only what you need:
 
 ```toml
 # For chrono support only
-relativedelta = { version = "1", features = ["chrono-04"] }
+relativedelta = { version = "0.4", features = ["chrono-04"] }
 
 # For jiff and serde
-relativedelta = { version = "1", features = ["jiff-1", "serde"] }
+relativedelta = { version = "0.4", features = ["jiff-1", "serde"] }
 
 # For JSON schema generation
-relativedelta = { version = "1", features = ["schemars"] }
+relativedelta = { version = "0.4", features = ["schemars"] }
 ```
 
 ---

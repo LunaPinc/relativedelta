@@ -1,6 +1,6 @@
-# Migrating from 0.3 to 1.0
+# Migrating from 0.3 to 0.4
 
-1.0 removes the abbreviated constructors and the backend-specific methods, gives weekdays and
+0.4 removes the abbreviated constructors and the backend-specific methods, gives weekdays and
 build errors their own types, makes absolute setters take plain values, and makes arithmetic
 between rules follow dateutil. The serialized shape of `RelativeDelta` is unchanged apart from
 `months_f`, which is gone, so stored rules keep loading. The MSRV stays at 1.88.
@@ -9,7 +9,7 @@ between rules follow dateutil. The serialized shape of `RelativeDelta` is unchan
 
 The backend features now name the backend's major version:
 
-| 0.3 | 1.0 |
+| 0.3 | 0.4 |
 |-----|-----|
 | `chrono` | `chrono-04` |
 | `time` | `time-03` |
@@ -17,10 +17,10 @@ The backend features now name the backend's major version:
 
 ```toml
 [dependencies]
-relativedelta = { version = "1", features = ["chrono-04"] }
+relativedelta = { version = "0.4", features = ["chrono-04"] }
 ```
 
-The `jiff-1` backend is new in 1.0, and the `time-03` backend now also covers `time::Date`. The
+The `jiff-1` backend is new in 0.4, and the `time-03` backend now also covers `time::Date`. The
 `schemars` feature now turns on `serde`.
 
 ## Changes that stop code from compiling
@@ -79,7 +79,7 @@ fraction instead, so the result is the same when the rule is applied. Stored rul
 
 Call `checked_add`, which takes every supported type.
 
-| 0.3 | 1.0 |
+| 0.3 | 0.4 |
 |-----|-----|
 | `checked_add_date` | `checked_add` |
 | `checked_add_naive_datetime` | `checked_add` |

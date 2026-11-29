@@ -3,11 +3,11 @@
 [chronoutil](https://crates.io/crates/chronoutil) adds calendar months to chrono. relativedelta
 covers the same ground and adds rules that set fields, weekday targeting, and the same API on jiff
 and time, which lets a codebase leave chrono without rewriting its date rules. This guide translates
-chronoutil 0.2 to relativedelta 1.0.
+chronoutil 0.2 to relativedelta 0.4.
 
 ```toml
 [dependencies]
-relativedelta = { version = "1", features = ["chrono-04"] }
+relativedelta = { version = "0.4", features = ["chrono-04"] }
 ```
 
 ## `RelativeDuration` becomes `RelativeDelta`

@@ -45,7 +45,7 @@ assert_eq!(date(2024, 3, 20) + second_tuesday, date(2024, 4, 9));
 
 ```toml
 [dependencies]
-relativedelta = { version = "1", features = ["jiff-1"] }
+relativedelta = { version = "0.4", features = ["jiff-1"] }
 ```
 
 Enable the backend you use; any combination of backends compiles. Without one, the crate still
@@ -165,7 +165,7 @@ assert_eq!(date(2024, 7, 15) + end_of_march, date(2024, 3, 31));
 
 ## Guides
 
-- **[Migrating from 0.3 to 1.0](docs/migrating-to-1.0.md)**: every breaking change, with the
+- **[Migrating from 0.3 to 0.4](docs/migrating-to-0.4.md)**: every breaking change, with the
   replacement.
 - **[Coming from chronoutil](docs/from-chronoutil.md)**: `RelativeDuration`, `DateRule` and the
   `delta` functions, translated.

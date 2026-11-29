@@ -3,12 +3,11 @@
 All notable changes to this crate. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/). Upgrading from 0.3: see the
-[migration guide](docs/migrating-to-1.0.md).
+[migration guide](docs/migrating-to-0.4.md).
 
 ## [Unreleased]
 
-The release candidate for 1.0. The repository moved to
-[LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
+The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
 
 ### Added
 
@@ -23,7 +22,7 @@ The release candidate for 1.0. The repository moved to
 - `TryFrom<u8> for Weekday` with the error `InvalidWeekday`, and `From` for `chrono::Weekday`,
   `time::Weekday` and `jiff::civil::Weekday`.
 - A documented [MSRV policy](README.md#msrv-policy), and guides for
-  [migrating from 0.3](docs/migrating-to-1.0.md) and
+  [migrating from 0.3](docs/migrating-to-0.4.md) and
   [coming from chronoutil](docs/from-chronoutil.md).
 
 ### Changed

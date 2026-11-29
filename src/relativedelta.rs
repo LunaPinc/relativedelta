@@ -1257,7 +1257,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "serde")]
 	fn test_deserialize_reads_0_3_data() -> anyhow::Result<()> {
-		// 0.3 wrote `months_f`; 1.0 ignores it. A stored weekday n of 0 reads as 1.
+		// 0.3 wrote `months_f`; 0.4 ignores it. A stored weekday n of 0 reads as 1.
 		let old: RelativeDelta =
 			serde_json::from_str(r#"{"years":1,"months_f":0.0,"weekday":["Mon",0]}"#)?;
 		assert_eq!(
