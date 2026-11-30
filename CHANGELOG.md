@@ -7,6 +7,49 @@ All notable changes to this crate. The format follows
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/LunaPinc/relativedelta/compare/v0.3.4...v0.4.0) - 2026-11-30
+
+### Added
+
+- Add checked arithmetic and a Field enum for overflows
+- [**breaking**] Settle the 1.0 API before the release candidate
+- [**breaking**] Combine absolute fields like dateutil
+- [**breaking**] Clean up the public API for 1.0
+- *(time)* Support time::Date; keep OffsetDateTime's offset
+- Add jiff support behind a `jiff` feature
+
+### Fixed
+
+- Subtract deltas field by field
+- *(chrono)* Return None instead of panicking on overflow
+- Follow dateutil when jumping to a weekday
+
+### Other
+
+- Guard the month snapping with a case that drifts
+- Target 0.4.0 instead of 1.0
+- Check the JSON schema against the serialized shape
+- Name the release app like the existing CI app
+- Release through release-plz with trusted publishing
+- Tighten the coverage and publish workflows
+- Remove the 0.2 to 0.3 migration guide
+- Prepare the 1.0.0-rc.1 release
+- Lead with date rules and prepare the 1.0 launch
+- Merge pull request #12 from LunaPinc/feat/dateutil-absolute-semantics
+- Sync with LunaPinc/standards
+- Merge pull request #10 from LunaPinc/test/shared-backend-suite
+- Run one case table against every backend type
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Install Rust with rustup and keep checks.yml out of Dependabot
+- Pin every action by commit SHA
+- Guard no_std, every feature set and the MSRV
+- Ignore the chrono and paste advisories with reasons
+- Satisfy clippy on test targets
+- End every file with a newline
+- Sync with LunaPinc/standards
+- Compile the README and guides as doctests
+
 The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
 
 ### Added
