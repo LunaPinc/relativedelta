@@ -11,6 +11,7 @@
 // Original source: https://github.com/chronotope/chrono/blob/main/src/weekday.rs
 
 use core::fmt;
+use core::num::NonZeroI64;
 
 /// The day of week.
 ///
@@ -59,7 +60,7 @@ pub enum Weekday {
 }
 
 impl Weekday {
-	/// The next day in the week.
+	/// Returns the next day in the week.
 	///
 	/// `w`:        | `Mon` | `Tue` | `Wed` | `Thu` | `Fri` | `Sat` | `Sun`
 	/// ----------- | ----- | ----- | ----- | ----- | ----- | ----- | -----
@@ -78,7 +79,7 @@ impl Weekday {
 		}
 	}
 
-	/// The previous day in the week.
+	/// Returns the previous day in the week.
 	///
 	/// `w`:        | `Mon` | `Tue` | `Wed` | `Thu` | `Fri` | `Sat` | `Sun`
 	/// ----------- | ----- | ----- | ----- | ----- | ----- | ----- | -----
@@ -119,7 +120,7 @@ impl Weekday {
 		self.days_since(Self::Mon)
 	}
 
-	/// The number of days since the given day.
+	/// Returns the number of days since `other`, from 0 to 6.
 	///
 	/// # Examples
 	///
@@ -136,18 +137,122 @@ impl Weekday {
 		if lhs < rhs { 7 + lhs - rhs } else { lhs - rhs }
 	}
 
-	/// Returns the signed number of days from a date falling on `current` to the `nth` occurrence of
-	/// `self`, following dateutil: the date itself counts as the first occurrence in either
-	/// direction, a negative `nth` searches backwards, and an `nth` of 0 behaves as 1.
-	#[cfg(any(feature = "chrono", feature = "time", feature = "jiff"))]
-	pub(crate) fn jump_days_from(self, current: Self, nth: i64) -> i64 {
-		let extra_weeks = (nth.saturating_abs().max(1) - 1).saturating_mul(7);
-		if nth >= 0 {
-			extra_weeks.saturating_add(i64::from(self.days_since(current)))
+	/// Returns the `n`th occurrence of this weekday, counted from a date: 2 is the second one on or
+	/// after the date, -1 the last one on or before it. The date itself counts as the first
+	/// occurrence in either direction, and an `n` of 0 means the same as 1, as dateutil's `MO(0)`
+	/// does.
+	///
+	/// # Examples
+	///
+	/// ```
+	/// use relativedelta::{NthWeekday, Weekday};
+	///
+	/// let second_tuesday = Weekday::Tue.nth(2);
+	/// assert_eq!(second_tuesday.weekday(), Weekday::Tue);
+	/// assert_eq!(second_tuesday.n().get(), 2);
+	/// assert_eq!(Weekday::Fri.nth(0), NthWeekday::from(Weekday::Fri));
+	/// ```
+	#[must_use]
+	pub const fn nth(self, n: i64) -> NthWeekday {
+		let n = match NonZeroI64::new(n) {
+			Some(n) => n,
+			None => NthWeekday::FIRST,
+		};
+		NthWeekday {
+			weekday: self,
+			n,
+		}
+	}
+}
+
+/// The `n`th occurrence of a weekday, counted from a date, like dateutil's `TU(+2)`.
+///
+/// [`Weekday::nth`] builds one, and a plain [`Weekday`] converts into the first occurrence. Used
+/// in a [`RelativeDelta`](crate::RelativeDelta), it moves a date to the `n`th such weekday on or
+/// after it, or on or before it for a negative `n`; the date itself counts as the first.
+///
+/// It serializes as the pair `[weekday, n]`.
+///
+/// # Examples
+///
+/// ```
+/// use relativedelta::{NthWeekday, Weekday};
+///
+/// let last_friday = Weekday::Fri.nth(-1);
+/// assert_eq!(last_friday.n().get(), -1);
+/// assert_eq!(NthWeekday::from(Weekday::Mon), Weekday::Mon.nth(1));
+/// ```
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(
+	feature = "serde",
+	derive(serde::Serialize, serde::Deserialize),
+	serde(from = "(Weekday, i64)", into = "(Weekday, i64)")
+)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+pub struct NthWeekday {
+	weekday: Weekday,
+	n: NonZeroI64,
+}
+
+impl NthWeekday {
+	/// The `n` of a bare weekday, and of an `n` of 0.
+	const FIRST: NonZeroI64 = match NonZeroI64::new(1) {
+		Some(one) => one,
+		None => unreachable!(),
+	};
+
+	/// Returns the weekday.
+	#[must_use]
+	pub const fn weekday(self) -> Weekday {
+		self.weekday
+	}
+
+	/// Returns which occurrence: positive counts forwards from the date, negative backwards.
+	#[must_use]
+	pub const fn n(self) -> NonZeroI64 {
+		self.n
+	}
+
+	/// Returns the signed number of days from a date falling on `current` to this occurrence.
+	#[cfg(any(feature = "chrono-04", feature = "time-03", feature = "jiff-1"))]
+	pub(crate) fn days_from(self, current: Weekday) -> i64 {
+		let n = self.n.get();
+		let extra_weeks = (n.saturating_abs() - 1).saturating_mul(7);
+		if n > 0 {
+			extra_weeks.saturating_add(i64::from(self.weekday.days_since(current)))
 		}
 		else {
-			-extra_weeks.saturating_add(i64::from(current.days_since(self)))
+			-extra_weeks.saturating_add(i64::from(current.days_since(self.weekday)))
 		}
+	}
+}
+
+/// The first occurrence, like dateutil's bare `MO`.
+impl From<Weekday> for NthWeekday {
+	fn from(weekday: Weekday) -> Self {
+		weekday.nth(1)
+	}
+}
+
+/// Lets a plain [`Weekday`] go where an optional [`NthWeekday`] is expected, as in
+/// `RelativeDelta::with_weekday(Weekday::Fri)`.
+impl From<Weekday> for Option<NthWeekday> {
+	fn from(weekday: Weekday) -> Self {
+		Some(weekday.into())
+	}
+}
+
+/// Reads the serialized pair; an `n` of 0 means 1, as [`Weekday::nth`] does.
+impl From<(Weekday, i64)> for NthWeekday {
+	fn from((weekday, n): (Weekday, i64)) -> Self {
+		weekday.nth(n)
+	}
+}
+
+/// Writes the serialized pair.
+impl From<NthWeekday> for (Weekday, i64) {
+	fn from(nth: NthWeekday) -> Self {
+		(nth.weekday, nth.n.get())
 	}
 }
 
@@ -215,65 +320,54 @@ impl TryFrom<u8> for Weekday {
 	}
 }
 
-/// Any weekday can be represented as an integer from 0 to 6, which equals to
-/// [`Weekday::num_days_from_monday`](#method.num_days_from_monday) in this implementation.
-/// Do not heavily depend on this though; use explicit methods whenever possible.
-impl num_traits::FromPrimitive for Weekday {
-	#[inline]
-	fn from_i64(n: i64) -> Option<Weekday> {
-		match n {
-			0 => Some(Self::Mon),
-			1 => Some(Self::Tue),
-			2 => Some(Self::Wed),
-			3 => Some(Self::Thu),
-			4 => Some(Self::Fri),
-			5 => Some(Self::Sat),
-			6 => Some(Self::Sun),
-			_ => None,
-		}
-	}
-
-	#[inline]
-	fn from_u64(n: u64) -> Option<Weekday> {
-		match n {
-			0 => Some(Self::Mon),
-			1 => Some(Self::Tue),
-			2 => Some(Self::Wed),
-			3 => Some(Self::Thu),
-			4 => Some(Self::Fri),
-			5 => Some(Self::Sat),
-			6 => Some(Self::Sun),
-			_ => None,
-		}
-	}
-}
 #[cfg(test)]
 mod tests {
-	use num_traits::FromPrimitive;
 	use similar_asserts::assert_eq;
 
 	use super::*;
 
 	#[test]
-	#[cfg(any(feature = "chrono", feature = "time", feature = "jiff"))]
-	fn test_jump_days_from() {
+	#[cfg(any(feature = "chrono-04", feature = "time-03", feature = "jiff-1"))]
+	fn test_days_from() {
 		use Weekday::{Fri, Mon, Tue, Wed};
 		// Forward: the current day counts as the first occurrence.
-		assert_eq!(Mon.jump_days_from(Mon, 1), 0);
-		assert_eq!(Mon.jump_days_from(Wed, 1), 5);
-		assert_eq!(Mon.jump_days_from(Wed, 2), 12);
-		assert_eq!(Fri.jump_days_from(Mon, 1), 4);
-		// An nth of 0 behaves as 1, as in dateutil.
-		assert_eq!(Mon.jump_days_from(Wed, 0), 5);
-		assert_eq!(Mon.jump_days_from(Mon, 0), 0);
+		assert_eq!(Mon.nth(1).days_from(Mon), 0);
+		assert_eq!(Mon.nth(1).days_from(Wed), 5);
+		assert_eq!(Mon.nth(2).days_from(Wed), 12);
+		assert_eq!(Fri.nth(1).days_from(Mon), 4);
+		// An n of 0 behaves as 1, as in dateutil.
+		assert_eq!(Mon.nth(0).days_from(Wed), 5);
+		assert_eq!(Mon.nth(0).days_from(Mon), 0);
 		// Backward.
-		assert_eq!(Mon.jump_days_from(Mon, -1), 0);
-		assert_eq!(Mon.jump_days_from(Wed, -1), -2);
-		assert_eq!(Tue.jump_days_from(Mon, -1), -6);
-		assert_eq!(Tue.jump_days_from(Mon, -2), -13);
-		// Extreme nth saturates instead of overflowing.
-		assert_eq!(Mon.jump_days_from(Mon, i64::MAX), i64::MAX);
-		assert_eq!(Mon.jump_days_from(Mon, i64::MIN), -i64::MAX);
+		assert_eq!(Mon.nth(-1).days_from(Mon), 0);
+		assert_eq!(Mon.nth(-1).days_from(Wed), -2);
+		assert_eq!(Tue.nth(-1).days_from(Mon), -6);
+		assert_eq!(Tue.nth(-2).days_from(Mon), -13);
+		// Extreme n saturates instead of overflowing.
+		assert_eq!(Mon.nth(i64::MAX).days_from(Mon), i64::MAX);
+		assert_eq!(Mon.nth(i64::MIN).days_from(Mon), -i64::MAX);
+	}
+
+	#[test]
+	fn test_nth_zero_is_first() {
+		assert_eq!(Weekday::Sat.nth(0), Weekday::Sat.nth(1));
+		assert_eq!(NthWeekday::from(Weekday::Sat), Weekday::Sat.nth(1));
+		assert_eq!(
+			Option::<NthWeekday>::from(Weekday::Sat),
+			Some(Weekday::Sat.nth(1))
+		);
+	}
+
+	#[test]
+	#[cfg(feature = "serde")]
+	fn test_nth_weekday_serde_is_a_pair() {
+		let json = serde_json::to_string(&Weekday::Tue.nth(-2)).unwrap();
+		assert_eq!(json, r#"["Tue",-2]"#);
+		let read: NthWeekday = serde_json::from_str(&json).unwrap();
+		assert_eq!(read, Weekday::Tue.nth(-2));
+		// A stored 0 reads as 1, as dateutil treats MO(0).
+		let zero: NthWeekday = serde_json::from_str(r#"["Tue",0]"#).unwrap();
+		assert_eq!(zero, Weekday::Tue.nth(1));
 	}
 
 	#[test]
@@ -401,30 +495,6 @@ mod tests {
 	}
 
 	#[test]
-	fn test_from_u64() {
-		assert_eq!(Weekday::from_u64(0), Some(Weekday::Mon));
-		assert_eq!(Weekday::from_u64(1), Some(Weekday::Tue));
-		assert_eq!(Weekday::from_u64(2), Some(Weekday::Wed));
-		assert_eq!(Weekday::from_u64(3), Some(Weekday::Thu));
-		assert_eq!(Weekday::from_u64(4), Some(Weekday::Fri));
-		assert_eq!(Weekday::from_u64(5), Some(Weekday::Sat));
-		assert_eq!(Weekday::from_u64(6), Some(Weekday::Sun));
-		assert_eq!(Weekday::from_u64(7), None);
-	}
-
-	#[test]
-	fn test_from_i64() {
-		assert_eq!(Weekday::from_i64(0), Some(Weekday::Mon));
-		assert_eq!(Weekday::from_i64(1), Some(Weekday::Tue));
-		assert_eq!(Weekday::from_i64(2), Some(Weekday::Wed));
-		assert_eq!(Weekday::from_i64(3), Some(Weekday::Thu));
-		assert_eq!(Weekday::from_i64(4), Some(Weekday::Fri));
-		assert_eq!(Weekday::from_i64(5), Some(Weekday::Sat));
-		assert_eq!(Weekday::from_i64(6), Some(Weekday::Sun));
-		assert_eq!(Weekday::from_i64(7), None);
-	}
-
-	#[test]
 	#[cfg(feature = "schemars")]
 	fn test_schemars_schema() {
 		use schemars::JsonSchema;
@@ -483,7 +553,7 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(all(feature = "schemars", feature = "serde"))]
+	#[cfg(feature = "schemars")]
 	fn test_schemars_serde_compatibility() {
 		use schemars::JsonSchema;
 		use schemars::generate::SchemaGenerator;

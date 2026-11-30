@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-feature_sets=("" chrono time jiff "chrono time" "chrono jiff" serde schemars std num-traits/std)
+feature_sets=("" chrono-04 time-03 jiff-1 "chrono-04 time-03" "chrono-04 jiff-1" serde schemars std num-traits/std)
 for features in "${feature_sets[@]}"; do
 	echo "-- features: ${features:-(none)}"
 	cargo clippy --all-targets --features "$features" -- -D warnings

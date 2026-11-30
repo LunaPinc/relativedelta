@@ -15,17 +15,18 @@ pub(crate) mod sealed {
 	}
 }
 
-/// A date or date-time type that a [`RelativeDelta`] can be added to with
-/// [`RelativeDelta::checked_add`].
+/// A type that a [`RelativeDelta`] can be added to with [`RelativeDelta::checked_add`]: a date or
+/// date-time type, or another [`RelativeDelta`].
 ///
 /// The trait is sealed: this crate implements it for each supported type, depending on the
 /// enabled features.
 ///
-/// - **chrono**: `chrono::NaiveDate`, `chrono::NaiveDateTime` and `chrono::DateTime<Tz>`.
-/// - **time**: `time::Date`, `time::PrimitiveDateTime`, `time::OffsetDateTime` and
+/// - **`chrono-04`**: `chrono::NaiveDate`, `chrono::NaiveDateTime` and `chrono::DateTime<Tz>`.
+/// - **`time-03`**: `time::Date`, `time::PrimitiveDateTime`, `time::OffsetDateTime` and
 ///   `time::UtcDateTime`.
-/// - **jiff**: `jiff::civil::Date`, `jiff::civil::DateTime`, `jiff::Timestamp` and
+/// - **`jiff-1`**: `jiff::civil::Date`, `jiff::civil::DateTime`, `jiff::Timestamp` and
 ///   `jiff::ZonedDateTime`.
+/// - **always**: [`RelativeDelta`], where adding is the `+` between two rules.
 ///
 /// Code that calls [`RelativeDelta::checked_add`] or the `+`/`-` operators compiles unchanged
 /// when switching between these backends.
@@ -41,10 +42,25 @@ impl RelativeDelta {
 	/// resulting month, then days through nanoseconds are added as an exact duration, and finally
 	/// the weekday, if any, moves the result to its `nth` occurrence.
 	///
+	/// A date type without a time of day (`chrono::NaiveDate`, `time::Date`, `jiff::civil::Date`)
+	/// uses only the date fields and the days of the delta: its hours and smaller units are
+	/// ignored, so adding 23 hours to a date leaves it unchanged.
+	///
 	/// Returns `None` if the result is outside the range of `T`, if a time zone transition makes the
 	/// resulting local time ambiguous or nonexistent, or if a duration overflows.
+	///
+	/// With another [`RelativeDelta`] as `rhs`, it returns `self + rhs`, or `None` when a relative
+	/// field overflows `i64`:
+	///
+	/// ```
+	/// use relativedelta::RelativeDelta;
+	///
+	/// let one_day = RelativeDelta::with_days(1).build();
+	/// assert_eq!(one_day.checked_add(&one_day), Some(RelativeDelta::with_days(2).build()));
+	/// assert_eq!(RelativeDelta::with_days(i64::MAX).build().checked_add(&one_day), None);
+	/// ```
 	#[cfg_attr(
-		feature = "jiff",
+		feature = "jiff-1",
 		doc = r"
 
 # Examples

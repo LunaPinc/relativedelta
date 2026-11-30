@@ -16,7 +16,7 @@ if ! rustup target list --installed | grep -qx "$target"; then
 	exit 1
 fi
 
-for features in "" chrono time jiff "chrono time jiff"; do
+for features in "" chrono-04 time-03 jiff-1 "chrono-04 time-03 jiff-1"; do
 	echo "-- features: ${features:-(none)}"
 	cargo build --lib --target "$target" --features "$features"
 done

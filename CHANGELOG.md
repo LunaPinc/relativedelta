@@ -3,12 +3,11 @@
 All notable changes to this crate. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crate follows
 [Semantic Versioning](https://semver.org/). Upgrading from 0.3: see the
-[migration guide](docs/migrating-to-1.0.md).
+[migration guide](docs/migrating-to-0.4.md).
 
 ## [Unreleased]
 
-The release candidate for 1.0. The repository moved to
-[LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
+The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
 
 ### Added
 
@@ -16,46 +15,62 @@ The release candidate for 1.0. The repository moved to
 - `time::Date` support in the `time` backend.
 - `RelativeDelta::checked_add`, generic over every supported type through the sealed `Shift`
   trait, so the same code works with any backend.
-- `ConversionError`, the public error type of `TryFrom<RelativeDelta>`; it is `#[non_exhaustive]`.
+- `NthWeekday`, the nth occurrence of a weekday, built with `Weekday::nth` or from a plain
+  `Weekday`.
+- `Builder::try_build` and its `#[non_exhaustive]` error, `BuildError`, whose `Overflow` variant
+  names the relative field as a `Field`.
+- `checked_sub`, `checked_neg`, `checked_mul`, `checked_div` and `checked_total_months`, which
+  return `None` where the operators and `total_months` panic; `checked_add` also adds two rules.
+- `Eq` and `Hash` for `RelativeDelta`; `PartialEq`, `Eq`, `Hash` and `Copy` for `Builder`.
 - `TryFrom<u8> for Weekday` with the error `InvalidWeekday`, and `From` for `chrono::Weekday`,
   `time::Weekday` and `jiff::civil::Weekday`.
 - A documented [MSRV policy](README.md#msrv-policy), and guides for
-  [migrating from 0.3](docs/migrating-to-1.0.md) and
+  [migrating from 0.3](docs/migrating-to-0.4.md) and
   [coming from chronoutil](docs/from-chronoutil.md).
 
 ### Changed
 
+- Backend features name the backend's major version: `chrono-04`, `time-03` and `jiff-1`.
 - Absolute setters take `impl Into<Option<T>>`, so `and_day(1)` reads as it should; `Some(..)`
   still compiles. They are no longer `const fn`.
+- The weekday is an `NthWeekday` instead of a `(Weekday, i64)` pair, and `with_weekday` takes one
+  argument like `and_weekday`. It still serializes as `[weekday, n]`.
+- Deserializing an invalid rule, such as `month: 13`, returns an error instead of panicking.
 - `a + b` combines absolute fields and the weekday like dateutil: the right operand wins where
   both are set. `a - b` prefers the left operand. Both used to drop them.
-- Multiplying a rule keeps its weekday, and negating it negates `months_f`.
+- Multiplying a rule keeps its weekday. A fraction of a month left over by multiplying is dropped,
+  and the nanoseconds are rounded to the nearest instead of truncated, so `with_days(1) * 0.3` is
+  7h12m rather than 7h11m59.999999999s.
 - A weekday jump counts the date itself as the first occurrence, in both directions, and treats an
   `nth` of 0 as 1, as dateutil does.
-- `TryFrom<RelativeDelta>` errors were renamed (`InvalidDate`, `InvalidTime`), and a year outside
-  the target's range is `InvalidDate`.
-- The `schemars` feature turns on `std`.
+- `+`, `-`, negation, `*`, `/` and `total_months` panic with a message naming the field when an
+  `i64` field overflows, in every build; they used to wrap in release builds. Each has a
+  `checked_*` form that returns `None` instead.
+- The `schemars` feature turns on `serde`.
 - The licence is `MPL-2.0` (was `MPL-2.0+`).
-
-### Deprecated
-
-- `checked_add_date`, `checked_add_naive_datetime`, `checked_add_datetime`,
-  `checked_add_primitive_datetime`, `checked_add_offset_datetime` and `checked_add_utc_datetime`,
-  in favour of `checked_add`. They will be removed in 2.0.
 
 ### Removed
 
+- `months_f`, its getter and `Builder::and_months_f`. It was never applied to a date.
+- `checked_add_date`, `checked_add_naive_datetime`, `checked_add_datetime`,
+  `checked_add_primitive_datetime`, `checked_add_offset_datetime` and `checked_add_utc_datetime`,
+  replaced by `checked_add`.
+- `TryFrom<RelativeDelta>` for `chrono::NaiveDateTime` and `time::PrimitiveDateTime`.
+- The public `num_days_in_month`, whose result depended on the enabled backends.
+- `Div<usize>` and `Div<f32>`; divide by an `f64`.
 - `ysmsdshsmsssns_f`, `yysmmsdds`, `hhsmmssss`, `Builder::and_yysmmsdds`,
   `Builder::and_hhsmmssss` and the deprecated `Builder::new`.
-- `From<u8> for Weekday`, which wrapped numbers above 6.
+- `From<u8> for Weekday`, which wrapped numbers above 6, and `num_traits::FromPrimitive for
+  Weekday`.
+- `Deserialize` for `Builder`.
 - The `paste` dependency.
 
 ### Fixed
 
 - Adding a rule to a `time::OffsetDateTime` kept the wall-clock time but moved it to UTC; it now
   keeps the original offset.
-- `checked_add` on chrono and time types panicked when years, months or durations overflowed; it
-  returns `None`.
+- The `checked_add_*` methods on chrono and time types panicked when years, months or durations
+  overflowed; `checked_add` returns `None`.
 - The crate builds without `std` with every backend, which a feature-unification bug broke.
 
 ## [0.3.4] - 2026-10-21

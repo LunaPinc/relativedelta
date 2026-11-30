@@ -9,7 +9,7 @@ use num_integer::Integer;
 
 use crate::relativedelta::MonthsType;
 use crate::shift::sealed::Shift;
-use crate::{ConversionError, RelativeDelta, Weekday};
+use crate::{RelativeDelta, Weekday};
 
 /// Returns the absolute field if set, else the field of the source, as jiff's `i8`.
 fn field(absolute: Option<u8>, source: i8) -> Option<i8> {
@@ -76,11 +76,11 @@ fn exact_duration(delta: &RelativeDelta) -> Option<SignedDuration> {
 /// Returns the exact duration from a date falling on `current` to the delta's weekday, which is
 /// zero if the delta has none.
 fn weekday_jump(delta: &RelativeDelta, current: jiff::civil::Weekday) -> Option<SignedDuration> {
-	let Some((weekday, nth)) = delta.weekday()
+	let Some(weekday) = delta.weekday()
 	else {
 		return Some(SignedDuration::ZERO);
 	};
-	days(weekday.jump_days_from(Weekday::from(current), nth))
+	days(weekday.days_from(Weekday::from(current)))
 }
 
 /// Converts jiff's weekday to the same day.
@@ -155,23 +155,6 @@ impl_op_ex!(-|lhs: &DateTime, rhs: &RelativeDelta| -> DateTime { lhs + (-rhs) })
 impl_op_ex!(-|lhs: &Timestamp, rhs: &RelativeDelta| -> Timestamp { lhs + (-rhs) });
 impl_op_ex!(-|lhs: &ZonedDateTime, rhs: &RelativeDelta| -> ZonedDateTime { lhs + (-rhs) });
 
-impl TryFrom<RelativeDelta> for DateTime {
-	type Error = ConversionError;
-
-	fn try_from(delta: RelativeDelta) -> Result<Self, Self::Error> {
-		let year = delta.year().ok_or(ConversionError::MissingYear)?;
-		let month = delta.month().ok_or(ConversionError::MissingMonth)?;
-		let day = delta.day().ok_or(ConversionError::MissingDay)?;
-
-		let year = i16::try_from(year).map_err(|_| ConversionError::InvalidDate)?;
-		let month = i8::try_from(month).map_err(|_| ConversionError::InvalidDate)?;
-		let day = i8::try_from(day).map_err(|_| ConversionError::InvalidDate)?;
-		let date = Date::new(year, month, day).map_err(|_| ConversionError::InvalidDate)?;
-		let time = anchor_time(&delta, Time::midnight()).ok_or(ConversionError::InvalidTime)?;
-		Ok(date.to_datetime(time))
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use jiff::Timestamp;
@@ -200,39 +183,6 @@ mod tests {
 			serde_json::from_str(r#"{"months": 1, "days": -1, "month": 3, "day": 1}"#)?;
 		assert_eq!(date(2020, 4, 28) + last_of_march, date(2020, 3, 31));
 		assert_eq!(date(2021, 1, 15) + last_of_march, date(2021, 3, 31));
-		Ok(())
-	}
-
-	#[test]
-	fn test_try_from() -> anyhow::Result<()> {
-		let delta = RelativeDelta::with_year(2020)
-			.and_month(4)
-			.and_day(28)
-			.and_hour(12)
-			.and_minute(35)
-			.and_second(48)
-			.build();
-		assert_eq!(DateTime::try_from(delta)?, start());
-
-		let date_only = RelativeDelta::with_year(2020)
-			.and_month(4)
-			.and_day(28)
-			.build();
-		assert_eq!(
-			DateTime::try_from(date_only)?,
-			date(2020, 4, 28).at(0, 0, 0, 0)
-		);
-
-		assert!(DateTime::try_from(RelativeDelta::with_year(2020).build()).is_err());
-		assert!(
-			DateTime::try_from(
-				RelativeDelta::with_year(20_000)
-					.and_month(1)
-					.and_day(1)
-					.build()
-			)
-			.is_err()
-		);
 		Ok(())
 	}
 

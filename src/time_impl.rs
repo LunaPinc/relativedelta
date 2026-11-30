@@ -4,9 +4,10 @@
 
 use num_integer::Integer;
 
-use crate::relativedelta::{MonthType, MonthsType, num_days_in_month};
+use crate::calendar::days_in_month;
+use crate::relativedelta::{MonthType, MonthsType};
 use crate::shift::sealed::Shift;
-use crate::{ConversionError, RelativeDelta, Weekday};
+use crate::{RelativeDelta, Weekday};
 
 /// Returns `source` with the delta's absolute date fields applied and its years and months added,
 /// the day clamped to the length of the resulting month.
@@ -25,13 +26,10 @@ fn anchor_date(delta: &RelativeDelta, source: time::Date) -> Option<time::Date> 
 	let day = delta
 		.day()
 		.unwrap_or(source.day())
-		.min(num_days_in_month(year, month));
-	time::Date::from_calendar_date(
-		year.try_into().ok()?,
-		time::Month::try_from(month).ok()?,
-		day,
-	)
-	.ok()
+		.min(days_in_month(year, month));
+	let year = i32::try_from(year).ok()?;
+	let month = time::Month::try_from(month).ok()?;
+	time::Date::from_calendar_date(year, month, day).ok()
 }
 
 /// Returns `days` as an exact duration, or `None` on overflow.
@@ -42,11 +40,11 @@ fn days(days: i64) -> Option<time::Duration> {
 /// Returns the exact duration from a date falling on `current` to the delta's weekday, which is
 /// zero if the delta has none.
 fn weekday_jump(delta: &RelativeDelta, current: time::Weekday) -> Option<time::Duration> {
-	let Some((weekday, nth)) = delta.weekday()
+	let Some(weekday) = delta.weekday()
 	else {
 		return Some(time::Duration::ZERO);
 	};
-	days(weekday.jump_days_from(Weekday::from(current), nth))
+	days(weekday.days_from(Weekday::from(current)))
 }
 
 /// Adds `delta` to `rhs`, using only the date fields and the days of the delta, like
@@ -106,44 +104,6 @@ impl_op_ex_commutative!(+|lhs: &RelativeDelta, rhs: &time::PrimitiveDateTime| ->
 impl_op_ex_commutative!(+|lhs: &RelativeDelta, rhs: &time::OffsetDateTime| -> time::OffsetDateTime { add_offset(lhs, rhs).expect("could not add RelativeDelta to datetime") });
 impl_op_ex_commutative!(+|lhs: &RelativeDelta, rhs: &time::UtcDateTime| -> time::UtcDateTime { add_utc(lhs, rhs).expect("could not add RelativeDelta to datetime") });
 
-impl RelativeDelta {
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_primitive_datetime(
-		&self,
-		rhs: &time::PrimitiveDateTime,
-	) -> Option<time::PrimitiveDateTime> {
-		self.checked_add(rhs)
-	}
-
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_offset_datetime(
-		&self,
-		rhs: &time::OffsetDateTime,
-	) -> Option<time::OffsetDateTime> {
-		self.checked_add(rhs)
-	}
-
-	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
-	#[must_use]
-	#[deprecated(
-		since = "1.0.0",
-		note = "use `RelativeDelta::checked_add`, which takes every supported type"
-	)]
-	pub fn checked_add_utc_datetime(&self, rhs: &time::UtcDateTime) -> Option<time::UtcDateTime> {
-		self.checked_add(rhs)
-	}
-}
-
 impl_op_ex!(
 	-|lhs: &time::PrimitiveDateTime, rhs: &RelativeDelta| -> time::PrimitiveDateTime { lhs + (-rhs) }
 );
@@ -193,57 +153,9 @@ impl Shift for time::UtcDateTime {
 	}
 }
 
-impl TryFrom<RelativeDelta> for time::PrimitiveDateTime {
-	type Error = ConversionError;
-
-	fn try_from(rddt: RelativeDelta) -> Result<Self, Self::Error> {
-		let year = rddt.year().ok_or(ConversionError::MissingYear)?;
-		let year = year.try_into().map_err(|_| ConversionError::InvalidDate)?;
-		let month = rddt.month().ok_or(ConversionError::MissingMonth)?;
-		let day = rddt.day().ok_or(ConversionError::MissingDay)?;
-
-		let month = time::Month::try_from(month).map_err(|_| ConversionError::InvalidDate)?;
-
-		let date =
-			time::Date::from_calendar_date(year, month, day).map_err(|_| ConversionError::InvalidDate)?;
-
-		let hour = rddt.hour().unwrap_or(0);
-		let minute = rddt.minute().unwrap_or(0);
-		let second = rddt.second().unwrap_or(0);
-		let nanosecond = rddt.nanosecond().unwrap_or(0);
-
-		date
-			.with_hms_nano(hour, minute, second, nanosecond)
-			.map_err(|_| ConversionError::InvalidTime)
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use similar_asserts::assert_eq;
-	use time::PrimitiveDateTime;
-
-	use crate::{ConversionError, RelativeDelta};
-
-	#[test]
-	fn test_try_from() {
-		let rddt = RelativeDelta::with_year(2020)
-			.and_month(4)
-			.and_day(28)
-			.and_hour(12)
-			.and_minute(35)
-			.and_second(48)
-			.build();
-
-		let naive_dt: PrimitiveDateTime = rddt.try_into().expect("Failed to convert");
-
-		assert_eq!(naive_dt.year(), 2020);
-		assert_eq!(naive_dt.month(), time::Month::April);
-		assert_eq!(naive_dt.day(), 28);
-		assert_eq!(naive_dt.hour(), 12);
-		assert_eq!(naive_dt.minute(), 35);
-		assert_eq!(naive_dt.second(), 48);
-	}
 
 	#[test]
 	fn test_weekday_from_time() {
@@ -256,22 +168,5 @@ mod tests {
 			);
 			day = day.next();
 		}
-	}
-
-	#[test]
-	fn test_try_from_reports_the_failing_field() {
-		let missing_day = RelativeDelta::with_year(2020).and_month(1).build();
-		assert_eq!(
-			PrimitiveDateTime::try_from(missing_day),
-			Err(ConversionError::MissingDay)
-		);
-		let out_of_range = RelativeDelta::with_year(1_000_000)
-			.and_month(1)
-			.and_day(1)
-			.build();
-		assert_eq!(
-			PrimitiveDateTime::try_from(out_of_range),
-			Err(ConversionError::InvalidDate)
-		);
 	}
 }

@@ -8,7 +8,7 @@
 //! [`Backend`] for one type and generates its test, which runs every case the type can represent
 //! through [`RelativeDelta::checked_add`] and every form of the `+` and `-` operators.
 
-#![cfg(any(feature = "chrono", feature = "time", feature = "jiff"))]
+#![cfg(any(feature = "chrono-04", feature = "time-03", feature = "jiff-1"))]
 #![allow(
 	clippy::too_many_lines,
 	reason = "the case table reads best as one list"
@@ -155,7 +155,7 @@ fn cases() -> Vec<Case> {
 		expected: None,
 	};
 	let monday = ymd(2021, 5, 3);
-	let weekday = |weekday, nth| RelativeDelta::with_weekday(weekday, nth).build();
+	let weekday = |weekday: Weekday, nth| RelativeDelta::with_weekday(weekday.nth(nth)).build();
 	vec![
 		// Relative years, months and days.
 		case(
@@ -325,7 +325,7 @@ fn cases() -> Vec<Case> {
 			"next Monday after a year",
 			START,
 			RelativeDelta::with_years(1)
-				.and_weekday((Weekday::Mon, 1))
+				.and_weekday(Weekday::Mon)
 				.build(),
 			at_start_time(2021, 5, 3),
 		),
@@ -333,7 +333,7 @@ fn cases() -> Vec<Case> {
 			"previous Monday after a year",
 			START,
 			RelativeDelta::with_years(1)
-				.and_weekday((Weekday::Mon, -1))
+				.and_weekday(Weekday::Mon.nth(-1))
 				.build(),
 			at_start_time(2021, 4, 26),
 		),
@@ -488,7 +488,7 @@ macro_rules! backend {
 	};
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "chrono-04")]
 mod chrono_civil {
 	use super::Civil;
 
@@ -507,28 +507,28 @@ mod chrono_civil {
 }
 
 backend!(
-	"chrono",
+	"chrono-04",
 	chrono_naive_date,
 	chrono::NaiveDate,
 	Resolution::Date,
 	|civil| chrono_civil::date(civil)
 );
 backend!(
-	"chrono",
+	"chrono-04",
 	chrono_naive_date_time,
 	chrono::NaiveDateTime,
 	Resolution::DateTime,
 	|civil| chrono_civil::date_time(civil)
 );
 backend!(
-	"chrono",
+	"chrono-04",
 	chrono_date_time_utc,
 	chrono::DateTime<chrono::Utc>,
 	Resolution::DateTime,
 	|civil| Some(chrono_civil::date_time(civil)?.and_utc())
 );
 backend!(
-	"chrono",
+	"chrono-04",
 	chrono_date_time_fixed_offset,
 	chrono::DateTime<chrono::FixedOffset>,
 	Resolution::DateTime,
@@ -537,7 +537,7 @@ backend!(
 		.single()
 );
 
-#[cfg(feature = "time")]
+#[cfg(feature = "time-03")]
 mod time_civil {
 	use super::Civil;
 
@@ -557,34 +557,40 @@ mod time_civil {
 	}
 }
 
-backend!("time", time_date, time::Date, Resolution::Date, |civil| {
-	time_civil::date(civil)
-});
 backend!(
-	"time",
+	"time-03",
+	time_date,
+	time::Date,
+	Resolution::Date,
+	|civil| time_civil::date(civil)
+);
+backend!(
+	"time-03",
 	time_primitive_date_time,
 	time::PrimitiveDateTime,
 	Resolution::DateTime,
 	|civil| time_civil::date_time(civil)
 );
 backend!(
-	"time",
+	"time-03",
 	time_offset_date_time,
 	time::OffsetDateTime,
 	Resolution::DateTime,
-	|civil| Some(
-		time_civil::date_time(civil)?.assume_offset(time::UtcOffset::from_hms(2, 0, 0).ok()?)
-	)
+	|civil| {
+		let offset = time::UtcOffset::from_hms(2, 0, 0).ok()?;
+		let date_time = time_civil::date_time(civil)?;
+		Some(date_time.assume_offset(offset))
+	}
 );
 backend!(
-	"time",
+	"time-03",
 	time_utc_date_time,
 	time::UtcDateTime,
 	Resolution::DateTime,
 	|civil| Some(time_civil::date_time(civil)?.as_utc())
 );
 
-#[cfg(feature = "jiff")]
+#[cfg(feature = "jiff-1")]
 mod jiff_civil {
 	use super::Civil;
 
@@ -610,21 +616,21 @@ mod jiff_civil {
 }
 
 backend!(
-	"jiff",
+	"jiff-1",
 	jiff_date,
 	jiff::civil::Date,
 	Resolution::Date,
 	|civil| jiff_civil::date(civil)
 );
 backend!(
-	"jiff",
+	"jiff-1",
 	jiff_date_time,
 	jiff::civil::DateTime,
 	Resolution::DateTime,
 	|civil| jiff_civil::date_time(civil)
 );
 backend!(
-	"jiff",
+	"jiff-1",
 	jiff_timestamp,
 	jiff::Timestamp,
 	Resolution::DateTime,
@@ -633,7 +639,7 @@ backend!(
 		.ok()
 );
 backend!(
-	"jiff",
+	"jiff-1",
 	jiff_zoned_date_time,
 	jiff::ZonedDateTime,
 	Resolution::DateTime,
