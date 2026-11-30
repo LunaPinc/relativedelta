@@ -1,0 +1,4 @@
+# https://docs.codecov.com/docs/codecovyml-reference
+codecov:
+  # The branch the badge and the dashboard report on.
+  branch: main

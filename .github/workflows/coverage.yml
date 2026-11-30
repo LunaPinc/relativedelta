@@ -18,6 +18,10 @@ env:
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Codecov authenticates the upload with a GitHub OIDC token instead of a stored secret.
+      id-token: write
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,7 +36,7 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          # Pull requests from forks get no secrets; Codecov accepts their uploads without a token.
-          token: ${{ secrets.CODECOV_TOKEN }}
+          # Pull requests from forks get no OIDC token; Codecov accepts their uploads without one.
+          use_oidc: true
           files: lcov.info
           fail_ci_if_error: true

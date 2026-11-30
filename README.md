@@ -1,7 +1,7 @@
 relativedelta
 =============
 
-[![codecov](https://codecov.io/github/LunaPinc/relativedelta/graph/badge.svg?token=JN92RJTYZ1)](https://codecov.io/github/LunaPinc/relativedelta)
+[![codecov](https://codecov.io/github/LunaPinc/relativedelta/graph/badge.svg)](https://codecov.io/github/LunaPinc/relativedelta)
 [![checks](https://github.com/LunaPinc/relativedelta/actions/workflows/checks.yml/badge.svg)](https://github.com/LunaPinc/relativedelta/actions/workflows/checks.yml)
 [![License](https://img.shields.io/github/license/LunaPinc/relativedelta?style=flat-square)](https://github.com/LunaPinc/relativedelta/blob/main/LICENSE)
 [![crates.io](https://img.shields.io/crates/v/relativedelta?style=flat-square)](https://crates.io/crates/relativedelta)
