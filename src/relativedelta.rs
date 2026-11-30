@@ -833,7 +833,7 @@ fn truncated(value: f64, field: Field) -> Result<i64, Field> {
 }
 
 /// Returns `months` truncated toward zero, except that a value within a billionth of a whole
-/// number counts as that number, so that `1/12` of a year is one month despite float rounding.
+/// number counts as that number, so that 7 years / 12 is 7 months despite float rounding.
 fn whole_months(months: f64) -> Result<i64, Field> {
 	const TOLERANCE: f64 = 1e-9;
 	let nearest = FloatCore::round(months);
@@ -1326,14 +1326,19 @@ mod tests {
 			RelativeDelta::with_days(1).build() * 0.3,
 			RelativeDelta::with_hours(7).and_minutes(12).build()
 		);
-		// A twelfth of a year is a month, though 1/12 * 12 is 0.9999999999999999 in f64.
+		// 7 years / 12 is 7 months, though the months come out as 6.999999999999999 in f64.
 		assert_eq!(
-			RelativeDelta::with_years(1).build() * (1.0 / 12.0),
-			RelativeDelta::with_months(1).build()
+			RelativeDelta::with_years(7).build() / 12.0,
+			RelativeDelta::with_months(7).build()
 		);
 		assert_eq!(
-			RelativeDelta::with_years(-1).build() * (1.0 / 12.0),
-			RelativeDelta::with_months(-1).build()
+			RelativeDelta::with_years(-7).build() / 12.0,
+			RelativeDelta::with_months(-7).build()
+		);
+		// 13 years / 12 is a year and a month; the month left over is 0.9999999999999991.
+		assert_eq!(
+			RelativeDelta::with_years(13).build() / 12.0,
+			RelativeDelta::with_years(1).and_months(1).build()
 		);
 		// Large amounts scale exactly.
 		assert_eq!(

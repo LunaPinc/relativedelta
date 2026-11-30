@@ -46,7 +46,8 @@ dropping it changes no date. Division multiplies by the reciprocal, as in dateut
 Carrying each unit's fraction into the next lets float error show: a day times 0.3 came out as
 7h11m59.999999999s. The nanoseconds are therefore rounded to the nearest instead of truncated, and
 the carry turns a billion of them back into whole seconds, minutes and hours; a month count within
-a billionth of a whole number counts as that number, so a twelfth of a year is one month.
+a billionth of a whole number counts as that number, so 7 years / 12 is 7 months rather than
+the 6 that truncating 6.999999999999999 gave.
 
 ## The jiff feature is `jiff-1`
 
