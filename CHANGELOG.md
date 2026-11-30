@@ -7,6 +7,8 @@ All notable changes to this crate. The format follows
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/LunaPinc/relativedelta/compare/v0.3.4...v0.4.0) - 2026-11-30
+
 The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).
 
 ### Added
