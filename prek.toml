@@ -27,15 +27,15 @@ hooks = [
     { id = "no-personal-files", name = "no personal files (.idea/, .DS_Store)", language = "fail", entry = "Personal files: untrack them with `git rm -r --cached` and add .idea/ and .DS_Store to your global gitignore", files = "(^|/)(\\.idea/|\\.DS_Store$)" },
 ]
 
-# rust: every Cargo workspace in the repo, through .lunapinc/cargo-each.
+# rust: every Cargo workspace in the repo, through .lunapinc/cargo-each.sh.
 [[repos]]
 repo = "local"
 hooks = [
-    { id = "cargo-fmt", name = "cargo +nightly fmt", entry = ".lunapinc/cargo-each +nightly fmt --all", language = "system", pass_filenames = false, files = "\\.rs$" },
-    { id = "cargo-clippy", name = "cargo clippy", entry = ".lunapinc/cargo-each clippy --workspace --all-targets --all-features -- -D warnings", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$" },
-    { id = "cargo-test", name = "cargo test", entry = ".lunapinc/cargo-each test --workspace --all-features", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$", stages = ["pre-push"] },
-    { id = "cargo-doc", name = "cargo doc", entry = "env RUSTDOCFLAGS=-Dwarnings .lunapinc/cargo-each doc --workspace --no-deps --all-features", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$", stages = ["pre-push"] },
-    { id = "cargo-deny", name = "cargo deny (licences, advisories, sources)", entry = ".lunapinc/cargo-each deny --config .lunapinc/deny.toml check", language = "system", pass_filenames = false, always_run = true, stages = ["pre-push"] },
+    { id = "cargo-fmt", name = "cargo +nightly fmt", entry = ".lunapinc/cargo-each.sh +nightly fmt --all", language = "system", pass_filenames = false, files = "\\.rs$" },
+    { id = "cargo-clippy", name = "cargo clippy", entry = ".lunapinc/cargo-each.sh clippy --workspace --all-targets --all-features -- -D warnings", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$" },
+    { id = "cargo-test", name = "cargo test", entry = ".lunapinc/cargo-each.sh test --workspace --all-features", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$", stages = ["pre-push"] },
+    { id = "cargo-doc", name = "cargo doc", entry = "env RUSTDOCFLAGS=-Dwarnings .lunapinc/cargo-each.sh doc --workspace --no-deps --all-features", language = "system", pass_filenames = false, files = "\\.rs$|Cargo\\.(toml|lock)$", stages = ["pre-push"] },
+    { id = "cargo-deny", name = "cargo deny (licences, advisories, sources)", entry = ".lunapinc/cargo-each.sh deny --config .lunapinc/deny.toml check", language = "system", pass_filenames = false, always_run = true, stages = ["pre-push"] },
 ]
 
 # END LunaPinc/standards
