@@ -39,11 +39,11 @@ time-core = { version = "0.1.9", optional = true }
 schemars = { version = "1.2.3", optional = true }
 
 [dev-dependencies]
-anyhow = "1.0"
+anyhow = "1.0.105"
 # POSIX time zones (`alloc`) let the tests cover DST gaps without bundling a tz database.
 jiff = { version = "1.0.3", default-features = false, features = ["alloc"] }
-serde_json = "1.0"
-similar-asserts = "2.0"
+serde_json = "1.0.154"
+similar-asserts = "2.0.0"
 
 
 [package.metadata.docs.rs]
