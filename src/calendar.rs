@@ -2,8 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The proleptic Gregorian calendar that every backend uses, without depending on any of them.
-
 /// Returns whether `year` has a 29th of February.
 const fn is_leap_year(year: i64) -> bool {
 	year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
