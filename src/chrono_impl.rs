@@ -2,8 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use core::ops;
-
 use chrono::{Datelike, Timelike};
 use num_integer::Integer;
 
@@ -11,98 +9,6 @@ use crate::calendar::days_in_month;
 use crate::relativedelta::{MonthType, MonthsType};
 use crate::shift::sealed::Shift;
 use crate::{RelativeDelta, Weekday};
-
-macro_rules! impl_add_sub {
-	($base:ty, $ret:ty) => {
-		impl ops::Add<$base> for &$crate::RelativeDelta {
-			type Output = $ret;
-
-			fn add(self, rhs: $base) -> Self::Output {
-				self + &rhs
-			}
-		}
-
-		impl ops::Add<&$base> for $crate::RelativeDelta {
-			type Output = $ret;
-
-			fn add(self, rhs: &$base) -> Self::Output {
-				&self + rhs
-			}
-		}
-
-		impl ops::Add<$base> for $crate::RelativeDelta {
-			type Output = $ret;
-
-			fn add(self, rhs: $base) -> Self::Output {
-				&self + &rhs
-			}
-		}
-
-		impl ops::Add<&$crate::RelativeDelta> for &$base {
-			type Output = $ret;
-
-			fn add(self, rhs: &$crate::RelativeDelta) -> Self::Output {
-				rhs + self
-			}
-		}
-
-		impl ops::Add<$crate::RelativeDelta> for &$base {
-			type Output = $ret;
-
-			fn add(self, rhs: $crate::RelativeDelta) -> Self::Output {
-				&rhs + self
-			}
-		}
-
-		impl ops::Add<&$crate::RelativeDelta> for $base {
-			type Output = $ret;
-
-			fn add(self, rhs: &$crate::RelativeDelta) -> Self::Output {
-				rhs + &self
-			}
-		}
-
-		impl ops::Add<$crate::RelativeDelta> for $base {
-			type Output = $ret;
-
-			fn add(self, rhs: $crate::RelativeDelta) -> Self::Output {
-				rhs + &self
-			}
-		}
-
-		impl ops::Sub<&$crate::RelativeDelta> for &$base {
-			type Output = $ret;
-
-			fn sub(self, rhs: &$crate::RelativeDelta) -> Self::Output {
-				self + &(-rhs)
-			}
-		}
-
-		impl ops::Sub<$crate::RelativeDelta> for &$base {
-			type Output = $ret;
-
-			fn sub(self, rhs: $crate::RelativeDelta) -> Self::Output {
-				self - &rhs
-			}
-		}
-
-		impl ops::Sub<&$crate::RelativeDelta> for $base {
-			type Output = $ret;
-
-			fn sub(self, rhs: &$crate::RelativeDelta) -> Self::Output {
-				&self - rhs
-			}
-		}
-
-		impl ops::Sub<$crate::RelativeDelta> for $base {
-			type Output = $ret;
-
-			fn sub(self, rhs: $crate::RelativeDelta) -> Self::Output {
-				&self - &rhs
-			}
-		}
-	};
-}
 
 /// The year, month and day a delta resolves a source date to, before the exact duration.
 struct DateComponents {
@@ -203,19 +109,6 @@ impl RelativeDelta {
 	}
 }
 
-impl<Tz: chrono::TimeZone> ops::Add<&chrono::DateTime<Tz>> for &RelativeDelta {
-	type Output = chrono::DateTime<Tz>;
-
-	/// # Panics
-	///
-	/// When [`RelativeDelta::checked_add`] would return `None`.
-	fn add(self, rhs: &chrono::DateTime<Tz>) -> Self::Output {
-		self
-			.shift_datetime(rhs)
-			.expect("could not add RelativeDelta to datetime")
-	}
-}
-
 impl RelativeDelta {
 	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, a time
 	/// zone transition makes the local time ambiguous or nonexistent, or the duration overflows.
@@ -248,111 +141,6 @@ impl RelativeDelta {
 	}
 }
 
-impl<Tz: chrono::TimeZone> ops::Add<chrono::DateTime<Tz>> for &RelativeDelta {
-	type Output = chrono::DateTime<Tz>;
-
-	fn add(self, rhs: chrono::DateTime<Tz>) -> Self::Output {
-		self + &rhs
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<chrono::DateTime<Tz>> for RelativeDelta {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn add(self, rhs: chrono::DateTime<Tz>) -> Self::Output {
-		&self + &rhs
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<&chrono::DateTime<Tz>> for RelativeDelta {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn add(self, rhs: &chrono::DateTime<Tz>) -> Self::Output {
-		&self + rhs
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<&RelativeDelta> for &chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	fn add(self, rhs: &RelativeDelta) -> Self::Output {
-		rhs + self
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<RelativeDelta> for &chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn add(self, rhs: RelativeDelta) -> Self::Output {
-		&rhs + self
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<&RelativeDelta> for chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	fn add(self, rhs: &RelativeDelta) -> Self::Output {
-		rhs + &self
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Add<RelativeDelta> for chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn add(self, rhs: RelativeDelta) -> Self::Output {
-		&rhs + &self
-	}
-}
-
-/// Subtracts the delta by adding its negation; unlike addition, only `date - delta` exists.
-impl<Tz: chrono::TimeZone> ops::Sub<&RelativeDelta> for &chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	fn sub(self, rhs: &RelativeDelta) -> Self::Output {
-		self + (-rhs)
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Sub<RelativeDelta> for &chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn sub(self, rhs: RelativeDelta) -> Self::Output {
-		self - &rhs
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Sub<&RelativeDelta> for chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	fn sub(self, rhs: &RelativeDelta) -> Self::Output {
-		&self - rhs
-	}
-}
-
-impl<Tz: chrono::TimeZone> ops::Sub<RelativeDelta> for chrono::DateTime<Tz> {
-	type Output = chrono::DateTime<Tz>;
-
-	#[allow(clippy::op_ref)]
-	fn sub(self, rhs: RelativeDelta) -> Self::Output {
-		&self - &rhs
-	}
-}
-
-impl ops::Add<&chrono::NaiveDateTime> for &RelativeDelta {
-	type Output = chrono::NaiveDateTime;
-
-	fn add(self, rhs: &chrono::NaiveDateTime) -> Self::Output {
-		self
-			.shift_naive_datetime(rhs)
-			.expect("could not add RelativeDelta to datetime")
-	}
-}
-
 impl RelativeDelta {
 	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
 	#[must_use]
@@ -379,18 +167,6 @@ impl RelativeDelta {
 	}
 }
 
-impl_add_sub!(chrono::NaiveDateTime, chrono::NaiveDateTime);
-
-impl ops::Add<&chrono::NaiveDate> for &RelativeDelta {
-	type Output = chrono::NaiveDate;
-
-	fn add(self, rhs: &chrono::NaiveDate) -> Self::Output {
-		self
-			.shift_date(*rhs)
-			.expect("could not add RelativeDelta to date")
-	}
-}
-
 impl RelativeDelta {
 	/// Returns `rhs` moved by this delta, or `None` if the result is not representable.
 	#[must_use]
@@ -409,7 +185,15 @@ impl RelativeDelta {
 	}
 }
 
-impl_add_sub!(chrono::NaiveDate, chrono::NaiveDate);
+impl_op_ex_commutative!(+|lhs: &RelativeDelta, rhs: &chrono::NaiveDate| -> chrono::NaiveDate { lhs.checked_add(rhs).expect("could not add RelativeDelta to date") });
+impl_op_ex_commutative!(+|lhs: &RelativeDelta, rhs: &chrono::NaiveDateTime| -> chrono::NaiveDateTime { lhs.checked_add(rhs).expect("could not add RelativeDelta to datetime") });
+impl_op_ex_commutative!(+ <Tz: chrono::TimeZone> |lhs: &RelativeDelta, rhs: &chrono::DateTime<Tz>| -> chrono::DateTime<Tz> { lhs.checked_add(rhs).expect("could not add RelativeDelta to datetime") });
+
+impl_op_ex!(-|lhs: &chrono::NaiveDate, rhs: &RelativeDelta| -> chrono::NaiveDate { lhs + (-rhs) });
+impl_op_ex!(
+	-|lhs: &chrono::NaiveDateTime, rhs: &RelativeDelta| -> chrono::NaiveDateTime { lhs + (-rhs) }
+);
+impl_op_ex!(- <Tz: chrono::TimeZone> |lhs: &chrono::DateTime<Tz>, rhs: &RelativeDelta| -> chrono::DateTime<Tz> { lhs + (-rhs) });
 
 /// Converts chrono's weekday to the same day.
 impl From<chrono::Weekday> for Weekday {
