@@ -85,10 +85,10 @@ trait Backend: Shift + Clone + PartialEq + Debug {
 	fn from_civil(civil: Civil) -> Option<Self>;
 
 	/// Returns `self + delta` for every combination of owned and borrowed operands, in both orders.
-	fn add_forms(&self, delta: &RelativeDelta) -> [Self; 4];
+	fn add_forms(&self, delta: &RelativeDelta) -> [Self; 8];
 
 	/// Returns `self - delta` for every combination of owned and borrowed operands.
-	fn sub_forms(&self, delta: &RelativeDelta) -> [Self; 2];
+	fn sub_forms(&self, delta: &RelativeDelta) -> [Self; 4];
 }
 
 /// One expectation: `delta` added to `start` gives `expected`, or `None` when the result is out of
@@ -422,13 +422,13 @@ fn run<B: Backend>() {
 		if let Some(expected) = expected {
 			assert_eq!(
 				start.add_forms(&case.delta),
-				[0; 4].map(|_| expected.clone()),
+				[0; 8].map(|_| expected.clone()),
 				"{type_name} +: {}",
 				case.name
 			);
 			assert_eq!(
 				start.sub_forms(&-&case.delta),
-				[0; 2].map(|_| expected.clone()),
+				[0; 4].map(|_| expected.clone()),
 				"{type_name} -: {}",
 				case.name
 			);
@@ -462,11 +462,15 @@ macro_rules! backend {
 				clippy::op_ref,
 				reason = "exercises every owned and borrowed operator impl"
 			)]
-			fn add_forms(&self, delta: &RelativeDelta) -> [Self; 4] {
+			fn add_forms(&self, delta: &RelativeDelta) -> [Self; 8] {
 				[
 					self.clone() + delta.clone(),
+					self.clone() + delta,
+					self + delta.clone(),
 					self + delta,
 					delta.clone() + self.clone(),
+					delta.clone() + self,
+					delta + self.clone(),
 					delta + self,
 				]
 			}
@@ -475,8 +479,13 @@ macro_rules! backend {
 				clippy::op_ref,
 				reason = "exercises every owned and borrowed operator impl"
 			)]
-			fn sub_forms(&self, delta: &RelativeDelta) -> [Self; 2] {
-				[self.clone() - delta.clone(), self - delta]
+			fn sub_forms(&self, delta: &RelativeDelta) -> [Self; 4] {
+				[
+					self.clone() - delta.clone(),
+					self.clone() - delta,
+					self - delta.clone(),
+					self - delta,
+				]
 			}
 		}
 
