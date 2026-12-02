@@ -1,7 +1,7 @@
 # Synced from LunaPinc/standards (stacks/base/files/.lunapinc/deny.toml) by sync/sync.py; edit it there,
 # except this repo's own advisory ignores, which the sync keeps.
 # LunaPinc's dependency policy: licences, advisories and sources. cargo-deny reads all of it (the rust
-# stack's pre-push hook); .lunapinc/node-licences reads the licence allowlist below, so keep it one
+# stack's pre-push hook); .lunapinc/node-licences.sh reads the licence allowlist below, so keep it one
 # quoted SPDX identifier per line.
 
 [graph]

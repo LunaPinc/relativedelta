@@ -115,8 +115,9 @@ The reasons and incidents behind these rules: `evidence-log.md` in `LunaPinc/sta
 Every `uses:` names a full commit SHA with its version in a comment
 (`actions/checkout@<sha> # v7.0.1`); the `pinact` hook fails on a tag or a branch, and `pinact run`
 (`brew install pinact`) pins them. Dependabot keeps the pins current: a repo with workflows besides
-the synced `checks.yml` lists `github-actions` in `.github/dependabot.yml` with
-`exclude-paths: [.github/workflows/checks.yml]`, since LunaPinc/standards bumps that file.
+the synced ones lists `github-actions` in `.github/dependabot.yml` with `exclude-paths` naming each
+synced workflow (`.github/workflows/checks.yml`, `.github/workflows/scheduled.yml` and, in a private
+library, `.github/workflows/release-plz.yml`), since LunaPinc/standards bumps those.
 
 ## Checks
 
@@ -127,6 +128,10 @@ hand-off, run both stages and fix what fails:
 prek run --all-files                    # formatters and linters; keep the fixers' changes
 prek run --all-files --stage pre-push   # types, tests, docs, synth, licences, advisories
 ```
+
+`scheduled.yml` reruns the same checks every Monday and keeps the issue "Scheduled checks failing"
+open while they fail; library repos also run their tests against the latest
+semver-compatible dependencies there. Fix it on a branch like any red check.
 
 The block between prek.toml's markers comes from LunaPinc/standards, like the block below in this
 file; a check only this repo needs goes below that block, under an id no stack uses.
@@ -167,8 +172,9 @@ choice legible to a human who wants to question it.
 - **Tests** cover this crate's behaviour, not its dependencies'. AWS clients are injected and mocked
   with `aws-smithy-mocks`; `fake` generates test data; real payloads seed fixtures when available.
 - Private LunaPinc crates are git dependencies on `ssh://git@github.com/LunaPinc/<crate>.git`, with
-  `[net] git-fetch-with-cli = true`. Use that exact URL form everywhere: cargo treats one crate from
-  two URLs as two different crates.
+  `[net] git-fetch-with-cli = true`, pinned by a release's `tag = "v<version>"`. Every crate in one
+  dependency graph names a shared private crate by that exact URL and the same tag: cargo treats any
+  other source as a second, incompatible crate.
 
 ## Rust documentation pack
 
@@ -195,5 +201,16 @@ Guidelines), so a user can work with the public API without reading its implemen
 - Intra-doc links (`[`Type`]`) for every reference to another item. Describe observable behaviour,
   not the implementation.
 - Package metadata (description, licence, repository, keywords) meets crates.io standards.
+
+## Releasing a library
+
+- Every library crate releases with SemVer through release-plz's documented GitHub Actions
+  workflow: its release PR, then its release on merge, which tags `v<version>` and creates the
+  GitHub release. The release PR is opened with the `lunapinc-ci-release` GitHub App token (org
+  variable `CI_RELEASE_APP_CLIENT_ID`, secret `CI_RELEASE_APP_KEY`) so its checks run. Only
+  libraries carry a version; deployed repos (infra, apps) don't.
+- `Cargo.toml` sets `publish` explicitly: `true` for a crate on crates.io, `false` otherwise.
+- A crate on crates.io publishes through crates.io trusted publishing; no registry token is stored
+  anywhere.
 
 <!-- END LunaPinc/standards -->

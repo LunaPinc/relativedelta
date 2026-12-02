@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Synced from LunaPinc/standards (stacks/rust/files/.lunapinc/cargo-each) by sync/sync.py; edit it there.
-# Runs one cargo command in every Cargo workspace of the repo, from the repo root, stopping at the
-# first failure:  .lunapinc/cargo-each [+toolchain] <subcommand> [args...]
+# Synced from LunaPinc/standards (stacks/rust/files/.lunapinc/cargo-each.sh) by sync/sync.py; edit it
+# there. Runs one cargo command in every Cargo workspace of the repo, from the repo root, stopping at
+# the first failure:  .lunapinc/cargo-each.sh [+toolchain] <subcommand> [args...]
 # A workspace root is a tracked Cargo.toml with no tracked Cargo.toml in a directory above it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
