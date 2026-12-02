@@ -2,3 +2,7 @@
 codecov:
   # The branch the badge and the dashboard report on.
   branch: main
+
+comment:
+  # Comment on a pull request only when it changes coverage.
+  require_changes: true
