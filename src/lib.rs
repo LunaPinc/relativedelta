@@ -95,7 +95,7 @@ pub mod relativedelta;
 pub mod weekday;
 pub use crate::weekday::{NthWeekday, Weekday};
 
-/// The proleptic Gregorian calendar, independent of the backends.
+/// Month lengths in the proleptic Gregorian calendar, for the chrono and time backends.
 #[cfg(any(feature = "chrono-04", feature = "time-03", test))]
 mod calendar;
 
