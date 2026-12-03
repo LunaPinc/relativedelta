@@ -143,15 +143,23 @@ choice legible to a human who wants to question it.
 
 - **Idiomatic first.** Follow the API Guidelines and community conventions, and make clippy
   pedantic pass. The core principles are the lens for every structural choice.
-- **The standard traits are the vocabulary.** Conversions through `From`/`Into` and
-  `TryFrom`/`TryInto`; parsing through `FromStr`; `Display` for user-facing text; `AsRef`/`Borrow`
-  for cheap views; `Default`, `Iterator`/`IntoIterator` and `Error` where they fit. Derive the common
-  traits (`Debug`, `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord`, `Default`, serde) whenever the type
-  supports them. An inherent `to_x`/`from_x`/`parse` method that a standard trait already names is
-  that trait instead.
-- **A newtype exposes only what its concept needs**, through explicit methods and the standard
-  traits. `Deref` belongs to smart pointers; a newtype that derefs to its inner type leaks the
-  representation it was made to hide.
+- **The standard traits are the vocabulary.** Conversions implement `From` and `TryFrom`, never
+  `Into` or `TryInto`, which their blanket impls supply (C-CONV-TRAITS). A `From` is lossless,
+  value-preserving and the one obvious conversion; any other is a named method such as
+  `from_be_bytes` (C-CTOR). Parsing through `FromStr`; `Display` for user-facing text; `AsRef` for
+  cheap reference views; `Borrow` only where `Eq`, `Ord` and `Hash` agree between the borrowed and
+  owned forms; `Default`, `Iterator`/`IntoIterator` and `Error` where they fit. An inherent method
+  doing exactly what a standard trait names is that trait instead.
+- **Public types implement every common trait that applies** (`Copy`, `Clone`, `PartialEq`, `Eq`,
+  `PartialOrd`, `Ord`, `Hash`, `Debug`, `Default`), since the orphan rule stops downstream crates
+  adding them (C-COMMON-TRAITS), and always `Debug` (C-DEBUG). Data-structure types implement serde,
+  behind a feature named `serde` when optional (C-SERDE). Private types and types in binaries derive
+  only what the code uses.
+- **A newtype with an invariant or a hidden representation exposes only what its concept needs**,
+  through explicit methods and the standard traits (C-NEWTYPE-HIDE). A newtype that only names an
+  interpretation of a value, such as `Miles(f64)`, may expose it, and a single-value wrapper offers
+  `into_inner()` (C-NEWTYPE, C-CONV). `Deref` belongs to smart pointers (C-DEREF); a newtype that
+  derefs to its inner type leaks its representation.
 - **Crates for sub-problems.** A well-maintained crate that solves a sub-problem beats hand-rolled
   code: `thiserror`, `strum`, `itertools`, `secrecy`, `url`, `chrono`, `derive_more` and their peers.
   The core's dependency bar applies.
@@ -192,15 +200,17 @@ Guidelines), so a user can work with the public API without reading its implemen
   matter, and what notable trait implementations imply.
 - **Functions and methods:** a summary starting with a third-person verb ("Returns…", "Creates…");
   behaviour the signature doesn't show; `# Errors`, `# Panics` and `# Safety` sections whenever they
-  apply; an example where it helps. Parameters get prose only for semantics the signature leaves
-  open: units, ranges, constraints, ownership.
-- **Examples** are complete and realistic, compile as doctests, propagate errors with `?`, and show
-  typical use and the edge cases that matter.
+  apply. Parameters get prose only for semantics the signature leaves open: units, ranges,
+  constraints, ownership.
+- **Examples** on every public item, within reason, show why one would use it (C-EXAMPLE). They are
+  complete and realistic, compile as doctests, propagate errors with `?`, and show typical use and
+  the edge cases that matter.
 - **When relevant**, document complexity and performance, allocation, thread safety, feature flags,
   MSRV and platform limits, and error recovery.
 - Intra-doc links (`[`Type`]`) for every reference to another item. Describe observable behaviour,
   not the implementation.
-- Package metadata (description, licence, repository, keywords) meets crates.io standards.
+- Package metadata (authors, description, licence, repository, keywords, categories) meets
+  crates.io standards (C-METADATA).
 
 ## Releasing a library
 
