@@ -116,8 +116,9 @@ Every `uses:` names a full commit SHA with its version in a comment
 (`actions/checkout@<sha> # v7.0.1`); the `pinact` hook fails on a tag or a branch, and `pinact run`
 (`brew install pinact`) pins them. Dependabot keeps the pins current: a repo with workflows besides
 the synced ones lists `github-actions` in `.github/dependabot.yml` with `exclude-paths` naming each
-synced workflow (`.github/workflows/checks.yml`, `.github/workflows/scheduled.yml` and, in a private
-library, `.github/workflows/release-plz.yml`), since LunaPinc/standards bumps those.
+synced workflow (`.github/workflows/checks.yml`, `.github/workflows/scheduled.yml` and, in a library,
+`.github/workflows/release-plz.yml` or `.github/workflows/release-please.yml`), since
+LunaPinc/standards bumps those.
 
 ## Checks
 
