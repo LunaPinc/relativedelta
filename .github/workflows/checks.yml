@@ -3,7 +3,9 @@
 # `checks` is the status check the organisation ruleset protect-main requires. scheduled.yml also
 # calls it weekly; with `dependencies: latest` it updates every Cargo.lock and runs only the tests.
 # Toolchains are set up for the stacks the repo has; steps a stack contributes (its ci-steps.yml)
-# follow `Detect stacks`; a repo that needs more adds an executable .github/ci-setup.sh.
+# follow `Detect stacks`; a repo that needs more adds an executable .github/ci-setup.sh. The job
+# stops after 30 minutes; a repo whose checks need longer sets the repository variable
+# CHECKS_TIMEOUT_MINUTES (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
 name: checks
 
 on:
@@ -36,7 +38,7 @@ env:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(vars.CHECKS_TIMEOUT_MINUTES || '30') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
