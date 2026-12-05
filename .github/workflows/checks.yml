@@ -77,6 +77,8 @@ jobs:
           workspaces: ${{ steps.stacks.outputs.rust-workspaces }}
           # The cache key hashes the committed Cargo.lock; updated dependencies must not fill it.
           save-if: ${{ inputs.dependencies != 'latest' }}
+          # A red run still compiled the dependencies; without this a repo that is red never caches.
+          cache-on-failure: true
 
       - if: steps.stacks.outputs.rust == 'true'
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
@@ -88,15 +90,45 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install every yarn project
+      # Not setup-node's `cache: yarn`: it asks `yarn` for the cache folder before corepack is enabled,
+      # when only the runner's Yarn 1 is on PATH, which refuses a project pinned to Yarn 4; and it saves
+      # only after a green run.
+      - name: Yarn cache folders
+        id: yarn
         if: steps.stacks.outputs.node == 'true'
         run: |
           corepack enable
+          {
+            echo "folders<<EOF"
+            git ls-files '*yarn.lock' | while read -r lock; do
+              (cd "$(dirname "$lock")" && yarn config get cacheFolder) </dev/null
+            done | sort -u
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.stacks.outputs.node == 'true'
+        id: yarn-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.yarn.outputs.folders }}
+          key: yarn-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: yarn-${{ runner.os }}-
+
+      - name: Install every yarn project
+        if: steps.stacks.outputs.node == 'true'
+        run: |
           git ls-files '*yarn.lock' | while read -r lock; do
             echo "::group::yarn install in $(dirname "$lock")"
             (cd "$(dirname "$lock")" && yarn install --immutable) </dev/null
             echo "::endgroup::"
           done
+
+      # Saved straight after the install, so a hook failing later still leaves the cache.
+      - if: steps.stacks.outputs.node == 'true' && steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.yarn.outputs.folders }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
 
       - name: Repo-specific setup
         if: hashFiles('.github/ci-setup.sh') != ''

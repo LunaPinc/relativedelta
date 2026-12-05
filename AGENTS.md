@@ -114,8 +114,11 @@ The reasons and incidents behind these rules: `evidence-log.md` in `LunaPinc/sta
 
 Every `uses:` names a full commit SHA with its version in a comment
 (`actions/checkout@<sha> # v7.0.1`); the `pinact` hook fails on a tag or a branch, and `pinact run`
-(`brew install pinact`) pins them. Dependabot keeps the pins current: a repo with workflows besides
-the synced ones lists `github-actions` in `.github/dependabot.yml` with `exclude-paths` naming each
+(`brew install pinact`) pins them. Dependabot keeps the pins and the dependencies current. Each
+ecosystem in `.github/dependabot.yml` is one entry whose `directories:` names every directory it
+covers, with three groups: minor and patch together, majors apart, and one with
+`applies-to: security-updates`, since groups skip security updates unless asked. A repo with
+workflows besides the synced ones lists `github-actions` there with `exclude-paths` naming each
 synced workflow (`.github/workflows/checks.yml`, `.github/workflows/scheduled.yml` and, in a library,
 `.github/workflows/release-plz.yml` or `.github/workflows/release-please.yml`), since
 LunaPinc/standards bumps those.
