@@ -2,16 +2,19 @@
 # Runs every hook in prek.toml over all files, at both stages, on PRs and on main. The job name
 # `checks` is the status check the organisation ruleset protect-main requires. scheduled.yml also
 # calls it weekly; with `dependencies: latest` it updates every Cargo.lock and runs only the tests.
-# Toolchains are set up for the stacks the repo has; steps a stack contributes (its ci-steps.yml)
-# follow `Detect stacks`; a repo that needs more adds an executable .github/ci-setup.sh. The job
-# stops after 30 minutes; a repo whose checks need longer sets the repository variable
-# CHECKS_TIMEOUT_MINUTES (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
+# Toolchains are set up for the stacks the repo has. A stack's ci-steps.yml names the step its own
+# steps follow: `stacks` (after detecting stacks) or `hooks` (after the hooks). A repo that needs
+# more adds an executable .github/ci-setup.sh. Running this workflow from the Actions tab also asks
+# for optional work, like the cdk stack's asset build. The job stops after 30 minutes; a repo whose
+# checks need longer sets the repository variable CHECKS_TIMEOUT_MINUTES
+# (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
 name: checks
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
   workflow_call:
     inputs:
       dependencies:
@@ -145,11 +148,12 @@ jobs:
         run: SKIP=no-commit-to-branch prek run --all-files --show-diff-on-failure
 
       - name: Push-stage hooks
+        id: hooks
         if: inputs.dependencies != 'latest'
         run: prek run --all-files --stage pre-push
 
-      # What a library's users resolve: the newest semver-compatible version of every dependency.
       - name: Tests against the latest semver-compatible dependencies
+        # What a library's users resolve: the newest semver-compatible version of every dependency.
         if: inputs.dependencies == 'latest'
         run: |
           .lunapinc/cargo-each update
