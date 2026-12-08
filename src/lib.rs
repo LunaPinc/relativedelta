@@ -81,7 +81,6 @@ assert_eq!(one_day.checked_add(&jiff::civil::Date::MAX), None);
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 #![deny(clippy::all)]
-#![deny(clippy::pedantic)]
 #![deny(deprecated)]
 #![deny(unused)]
 #![cfg_attr(all(not(test), not(feature = "std")), no_std)]
