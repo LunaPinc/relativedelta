@@ -145,8 +145,13 @@ file; a check only this repo needs goes below that block, under an id no stack u
 Write Rust the way an expert in its idioms would, held to the Rust API Guidelines, with every
 choice legible to a human who wants to question it.
 
-- **Idiomatic first.** Follow the API Guidelines and community conventions, and make clippy
-  pedantic pass. The core principles are the lens for every structural choice.
+- **Idiomatic first.** Follow the API Guidelines and community conventions. The core principles
+  are the lens for every structural choice.
+- **Clippy pedantic is on in every manifest**: the workspace root sets
+  `pedantic = { level = "warn", priority = -1 }` under `[workspace.lints.clippy]`, and each package
+  has `[lints] workspace = true`; the hook's `-D warnings` makes the warnings errors. An exception is
+  a line in that table with a comment giving the reason, so the editor and a plain `cargo clippy`
+  see the same lints as the hook.
 - **The standard traits are the vocabulary.** Conversions implement `From` and `TryFrom`, never
   `Into` or `TryInto`, which their blanket impls supply (C-CONV-TRAITS). A `From` is lossless,
   value-preserving and the one obvious conversion; any other is a named method such as
