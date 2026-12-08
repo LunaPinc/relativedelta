@@ -45,6 +45,8 @@ jiff = { version = "1.0.3", default-features = false, features = ["alloc"] }
 serde_json = "1.0.154"
 similar-asserts = "2.0.0"
 
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
 
 [package.metadata.docs.rs]
 all-features = true
