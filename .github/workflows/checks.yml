@@ -45,6 +45,10 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.CHECKS_TIMEOUT_MINUTES || '30') }}
+    # A repo's .yarnrc.yml reads it to reach GitHub Packages, in yarn install and in the hooks'
+    # `yarn npm audit` alike.
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -132,8 +136,6 @@ jobs:
 
       - name: Install every yarn project
         if: steps.stacks.outputs.node == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git ls-files '*yarn.lock' | while read -r lock; do
             echo "::group::yarn install in $(dirname "$lock")"
