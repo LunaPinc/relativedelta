@@ -24,6 +24,9 @@ on:
 
 permissions:
   contents: read
+  # Lets yarn install the private @lunapinc packages a repo's .yarnrc.yml reads from GitHub Packages
+  # (TypeScript pack, "Private packages").
+  packages: read
   # Lets a repo's ci-setup.sh assume an AWS role through GitHub's OIDC token; no role trusts a repo
   # until that repo's own infrastructure creates one.
   id-token: write
@@ -119,6 +122,8 @@ jobs:
 
       - name: Install every yarn project
         if: steps.stacks.outputs.node == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git ls-files '*yarn.lock' | while read -r lock; do
             echo "::group::yarn install in $(dirname "$lock")"
