@@ -156,5 +156,5 @@ jobs:
         # What a library's users resolve: the newest semver-compatible version of every dependency.
         if: inputs.dependencies == 'latest'
         run: |
-          .lunapinc/cargo-each update
+          .lunapinc/cargo-each.sh update
           prek run cargo-test --all-files --stage pre-push
