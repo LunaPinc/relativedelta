@@ -7,7 +7,9 @@
 # `hooks` (after the hooks). A repo that needs more adds an executable .github/ci-setup.sh. Running
 # this workflow from the Actions tab also asks for optional work, like the cdk stack's asset build.
 # The job stops after 30 minutes; a repo whose checks need longer sets the repository variable
-# CHECKS_TIMEOUT_MINUTES (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
+# CHECKS_TIMEOUT_MINUTES (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`). Every synced job
+# runs on the runner label the variable RUNNER names, or on GitHub's ubuntu-latest without it;
+# runner/README.md in LunaPinc/standards sets up LunaPinc's own.
 name: checks
 
 on:
@@ -43,7 +45,7 @@ env:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ fromJSON(vars.CHECKS_TIMEOUT_MINUTES || '30') }}
     # A repo's .yarnrc.yml reads it to reach GitHub Packages, in yarn install and in the hooks'
     # `yarn npm audit` alike.
@@ -101,7 +103,7 @@ jobs:
           cache-on-failure: true
 
       - if: steps.stacks.outputs.rust == 'true'
-        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-deny
 
