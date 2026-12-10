@@ -3,11 +3,11 @@
 # `checks` is the status check the organisation ruleset protect-main requires. scheduled.yml also
 # calls it weekly; with `dependencies: latest` it updates every Cargo.lock and runs only the tests.
 # Toolchains are set up for the stacks the repo has. A stack's ci-steps.yml names the step its own
-# steps follow: `stacks` (after detecting stacks) or `hooks` (after the hooks). A repo that needs
-# more adds an executable .github/ci-setup.sh. Running this workflow from the Actions tab also asks
-# for optional work, like the cdk stack's asset build. The job stops after 30 minutes; a repo whose
-# checks need longer sets the repository variable CHECKS_TIMEOUT_MINUTES
-# (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
+# steps follow: `stacks` (after detecting stacks), `install` (after installing the yarn projects) or
+# `hooks` (after the hooks). A repo that needs more adds an executable .github/ci-setup.sh. Running
+# this workflow from the Actions tab also asks for optional work, like the cdk stack's asset build.
+# The job stops after 30 minutes; a repo whose checks need longer sets the repository variable
+# CHECKS_TIMEOUT_MINUTES (`gh variable set CHECKS_TIMEOUT_MINUTES --body 60`).
 name: checks
 
 on:
@@ -135,6 +135,7 @@ jobs:
           restore-keys: yarn-${{ runner.os }}-
 
       - name: Install every yarn project
+        id: install
         if: steps.stacks.outputs.node == 'true'
         run: |
           git ls-files '*yarn.lock' | while read -r lock; do
@@ -143,8 +144,8 @@ jobs:
             echo "::endgroup::"
           done
 
-      # Saved straight after the install, so a hook failing later still leaves the cache.
       - if: steps.stacks.outputs.node == 'true' && steps.yarn-cache.outputs.cache-hit != 'true'
+        # Saved straight after the install, so a hook failing later still leaves the cache.
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.yarn.outputs.folders }}
