@@ -134,7 +134,8 @@ impl Shift for ZonedDateTime {
 	/// gap or fold of the time zone.
 	fn checked_shift(&self, delta: &RelativeDelta) -> Option<Self> {
 		let local = anchor_datetime(delta, self.datetime())?;
-		// A repeated local time doesn't say which of its two instants it is, but `self` does.
+		// Equal unless the absolute fields, years or months changed the local time. Then keep the
+		// instant: a repeated local time doesn't say which of its two instants it is, but `self` does.
 		let anchored = if local == self.datetime() {
 			self.clone()
 		}

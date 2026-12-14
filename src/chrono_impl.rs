@@ -134,9 +134,10 @@ impl RelativeDelta {
 		let whole_second = date.and_hms_opt(hour, minute, second)?;
 		let local = whole_second.with_nanosecond(nanosecond)?;
 
-		// A repeated local time doesn't say which of its two instants it is, but `rhs` does.
 		// `naive_local` would panic within a UTC offset of the ends of chrono's range.
 		let source = rhs.naive_utc().checked_add_offset(rhs.offset().fix());
+		// Equal unless the absolute fields, years or months changed the local time. Then keep the
+		// instant: a repeated local time doesn't say which of its two instants it is, but `rhs` does.
 		let datetime = if source == Some(local) {
 			rhs.clone()
 		}
