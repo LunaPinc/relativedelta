@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use chrono::{Datelike, Timelike};
+use chrono::{Datelike, Offset, Timelike};
 use num_integer::Integer;
 
 use crate::calendar::days_in_month;
@@ -110,8 +110,9 @@ impl RelativeDelta {
 }
 
 impl RelativeDelta {
-	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, a time
-	/// zone transition makes the local time ambiguous or nonexistent, or the duration overflows.
+	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, the
+	/// absolute fields, years and months move it to a local time that a time zone transition repeats
+	/// or skips, or the duration overflows.
 	#[must_use]
 	fn shift_datetime<Tz: chrono::TimeZone>(
 		&self,
@@ -129,11 +130,19 @@ impl RelativeDelta {
 			nanosecond,
 		} = self.time_components(rhs);
 
-		let datetime = rhs
-			.timezone()
-			.with_ymd_and_hms(year, month, day, hour, minute, second)
-			.single()
-			.and_then(|d| d.with_nanosecond(nanosecond))?;
+		let date = chrono::NaiveDate::from_ymd_opt(year, month, day)?;
+		let whole_second = date.and_hms_opt(hour, minute, second)?;
+		let local = whole_second.with_nanosecond(nanosecond)?;
+
+		// A repeated local time doesn't say which of its two instants it is, but `rhs` does.
+		// `naive_local` would panic within a UTC offset of the ends of chrono's range.
+		let source = rhs.naive_utc().checked_add_offset(rhs.offset().fix());
+		let datetime = if source == Some(local) {
+			rhs.clone()
+		}
+		else {
+			rhs.timezone().from_local_datetime(&local).single()?
+		};
 
 		let duration = self.time_duration()?;
 		let ret = datetime.checked_add_signed(duration)?;
@@ -230,9 +239,101 @@ impl<Tz: chrono::TimeZone> Shift for chrono::DateTime<Tz> {
 
 #[cfg(test)]
 mod tests {
+	use chrono::{
+		DateTime, FixedOffset, MappedLocalTime, NaiveDate, NaiveDateTime, TimeDelta, TimeZone, Utc,
+	};
 	use similar_asserts::assert_eq;
 
-	use crate::RelativeDelta;
+	use crate::{RelativeDelta, Weekday};
+
+	/// New York around the end of DST in 2024: UTC-4 until 2024-11-03 06:00 UTC and UTC-5 from then
+	/// on, so that the local times 01:00..02:00 of that day occur twice.
+	#[derive(Clone, Debug)]
+	struct NewYork;
+
+	impl NewYork {
+		const DAYLIGHT: FixedOffset = FixedOffset::west_opt(4 * 3600).unwrap();
+		const STANDARD: FixedOffset = FixedOffset::west_opt(5 * 3600).unwrap();
+	}
+
+	impl TimeZone for NewYork {
+		type Offset = FixedOffset;
+
+		fn from_offset(_: &FixedOffset) -> Self {
+			Self
+		}
+
+		fn offset_from_local_date(&self, local: &NaiveDate) -> MappedLocalTime<FixedOffset> {
+			self.offset_from_local_datetime(&local.and_hms_opt(0, 0, 0).unwrap())
+		}
+
+		fn offset_from_local_datetime(&self, local: &NaiveDateTime) -> MappedLocalTime<FixedOffset> {
+			let candidates = [Self::DAYLIGHT, Self::STANDARD].map(|offset| {
+				(self.offset_from_utc_datetime(&(*local - offset)) == offset).then_some(offset)
+			});
+			match candidates {
+				[Some(earlier), Some(later)] => MappedLocalTime::Ambiguous(earlier, later),
+				[Some(offset), None] | [None, Some(offset)] => MappedLocalTime::Single(offset),
+				[None, None] => MappedLocalTime::None,
+			}
+		}
+
+		fn offset_from_utc_date(&self, utc: &NaiveDate) -> FixedOffset {
+			self.offset_from_utc_datetime(&utc.and_hms_opt(0, 0, 0).unwrap())
+		}
+
+		fn offset_from_utc_datetime(&self, utc: &NaiveDateTime) -> FixedOffset {
+			let end_of_dst = Utc.with_ymd_and_hms(2024, 11, 3, 6, 0, 0).unwrap();
+			if *utc < end_of_dst.naive_utc() {
+				Self::DAYLIGHT
+			}
+			else {
+				Self::STANDARD
+			}
+		}
+	}
+
+	#[test]
+	fn test_repeated_hour_keeps_the_instant() {
+		let first: DateTime<Utc> = "2024-11-03T01:30:00-04:00".parse().unwrap();
+		let second: DateTime<Utc> = "2024-11-03T01:30:00-05:00".parse().unwrap();
+		let cases = [
+			(RelativeDelta::default(), 0),
+			(RelativeDelta::with_hour(1).and_minute(30).build(), 0),
+			(RelativeDelta::with_hours(1).build(), 1),
+			(RelativeDelta::with_hours(-1).build(), -1),
+			(RelativeDelta::with_days(1).build(), 24),
+			(RelativeDelta::with_weekday(Weekday::Mon).build(), 24),
+		];
+		for start in [first, second] {
+			let zoned = start.with_timezone(&NewYork);
+			for (delta, hours) in cases {
+				let expected = start + TimeDelta::hours(hours);
+				let shifted = delta.checked_add(&zoned).map(|shifted| shifted.to_utc());
+				assert_eq!(shifted, Some(expected), "{delta:?} from {zoned}");
+			}
+		}
+
+		let on_the_hour = RelativeDelta::with_minute(0).build();
+		assert_eq!(
+			on_the_hour.checked_add(&second.with_timezone(&NewYork)),
+			None
+		);
+	}
+
+	#[test]
+	fn test_local_time_past_the_end_of_the_range_does_not_panic() {
+		let one_hour_east = FixedOffset::east_opt(3600).unwrap();
+		let maximum = DateTime::<Utc>::MAX_UTC.with_timezone(&one_hour_east);
+		assert_eq!(RelativeDelta::default().checked_add(&maximum), None);
+	}
+
+	#[test]
+	fn test_rule_landing_in_the_repeated_hour_is_none() {
+		let month_before = NewYork.with_ymd_and_hms(2024, 10, 3, 1, 30, 0).unwrap();
+		let one_month = RelativeDelta::with_months(1).build();
+		assert_eq!(one_month.checked_add(&month_before), None);
+	}
 
 	#[test]
 	fn test_ergonomic_constructors_and_checked_add() {

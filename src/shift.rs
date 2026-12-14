@@ -46,8 +46,11 @@ impl RelativeDelta {
 	/// uses only the date fields and the days of the delta: its hours and smaller units are
 	/// ignored, so adding 23 hours to a date leaves it unchanged.
 	///
-	/// Returns `None` if the result is outside the range of `T`, if a time zone transition makes the
-	/// resulting local time ambiguous or nonexistent, or if a duration overflows.
+	/// Returns `None` if the result is outside the range of `T` or a duration overflows. With a time
+	/// zone, it also returns `None` if the absolute fields, years and months move `rhs` to a local
+	/// time that a transition skips or repeats, such as 01:30 on the day the clocks go back. A delta
+	/// that leaves the local time as it is at that point, such as one hour, keeps the instant of
+	/// `rhs`, so it applies within a repeated hour too.
 	///
 	/// With another [`RelativeDelta`] as `rhs`, it returns `self + rhs`, or `None` when a relative
 	/// field overflows `i64`:
