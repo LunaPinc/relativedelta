@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use chrono::{Datelike, Timelike};
+use chrono::{Datelike, Offset, Timelike};
 use num_integer::Integer;
 
 use crate::calendar::days_in_month;
@@ -110,8 +110,9 @@ impl RelativeDelta {
 }
 
 impl RelativeDelta {
-	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, a time
-	/// zone transition makes the local time ambiguous or nonexistent, or the duration overflows.
+	/// Returns `rhs` moved by this delta, or `None` if the result is outside chrono's range, the
+	/// absolute fields, years and months move it to a local time that a time zone transition repeats
+	/// or skips, or the duration overflows.
 	#[must_use]
 	fn shift_datetime<Tz: chrono::TimeZone>(
 		&self,
@@ -129,11 +130,20 @@ impl RelativeDelta {
 			nanosecond,
 		} = self.time_components(rhs);
 
-		let datetime = rhs
-			.timezone()
-			.with_ymd_and_hms(year, month, day, hour, minute, second)
-			.single()
-			.and_then(|d| d.with_nanosecond(nanosecond))?;
+		let date = chrono::NaiveDate::from_ymd_opt(year, month, day)?;
+		let whole_second = date.and_hms_opt(hour, minute, second)?;
+		let local = whole_second.with_nanosecond(nanosecond)?;
+
+		// `naive_local` would panic within a UTC offset of the ends of chrono's range.
+		let source = rhs.naive_utc().checked_add_offset(rhs.offset().fix());
+		// Equal unless the absolute fields, years or months changed the local time. Then keep the
+		// instant: a repeated local time doesn't say which of its two instants it is, but `rhs` does.
+		let datetime = if source == Some(local) {
+			rhs.clone()
+		}
+		else {
+			rhs.timezone().from_local_datetime(&local).single()?
+		};
 
 		let duration = self.time_duration()?;
 		let ret = datetime.checked_add_signed(duration)?;

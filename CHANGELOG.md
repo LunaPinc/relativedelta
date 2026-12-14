@@ -7,6 +7,13 @@ All notable changes to this crate. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding a rule to a `chrono::DateTime<Tz>` or `jiff::ZonedDateTime` in the hour that repeats when
+  the clocks go back no longer fails when the rule leaves the local time unchanged before its
+  duration is added, such as one hour, one day or the next Monday. `checked_add` returned `None` and
+  `+` panicked.
+
 ## [0.4.0](https://github.com/LunaPinc/relativedelta/compare/v0.3.4...v0.4.0) - 2026-11-30
 
 The repository moved to [LunaPinc/relativedelta](https://github.com/LunaPinc/relativedelta).

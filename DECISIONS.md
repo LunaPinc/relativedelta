@@ -77,3 +77,16 @@ The standards keep production paths free of panics. `+`, `-`, negation, `*`, `/`
 operator has no way to return an error and the overflow needs amounts far beyond any calendar.
 Each has a `checked_*` method that returns `None` instead, also like std, and `try_build` and
 `checked_add` are the fallible paths for building and applying a rule.
+
+## A repeated local time is resolved only when the rule changes it
+
+When the clocks go back, an hour of local times occurs twice. A rule's absolute fields, years and
+months produce a local time, and turning a repeated one back into an instant means guessing which
+was meant. If they leave the local time as it was, there is nothing to guess: the source's instant is
+kept, so an hour or a day can be added within the repeated hour.
+
+A rule that moves to a repeated or skipped local time returns `None`, as it did before. Picking the
+earlier instant, as jiff does by default, or keeping the source's UTC offset where it is valid would
+succeed more often, but either chooses silently for the caller and changes documented results, so
+that choice is left for a breaking release. It includes setting 01:30 to 01:00 within the
+repeated hour, which returns `None` too.

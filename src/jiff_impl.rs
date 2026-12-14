@@ -130,14 +130,22 @@ impl Shift for Timestamp {
 impl Shift for ZonedDateTime {
 	/// Applies the absolute fields, years and months to the local date and time, then adds days
 	/// through nanoseconds and the weekday jump as exact durations, like `chrono::DateTime<Tz>`.
-	/// Returns `None` if the local date and time falls in a gap or fold of the time zone.
+	/// Returns `None` if the absolute fields, years and months move the local date and time into a
+	/// gap or fold of the time zone.
 	fn checked_shift(&self, delta: &RelativeDelta) -> Option<Self> {
 		let local = anchor_datetime(delta, self.datetime())?;
-		let anchored = self
-			.time_zone()
-			.to_ambiguous_zoned_datetime(local)
-			.unambiguous()
-			.ok()?;
+		// Equal unless the absolute fields, years or months changed the local time. Then keep the
+		// instant: a repeated local time doesn't say which of its two instants it is, but `self` does.
+		let anchored = if local == self.datetime() {
+			self.clone()
+		}
+		else {
+			self
+				.time_zone()
+				.to_ambiguous_zoned_datetime(local)
+				.unambiguous()
+				.ok()?
+		};
 		let duration = exact_duration(delta)?;
 		let zoned = anchored.checked_add(duration).ok()?;
 		let jump = weekday_jump(delta, zoned.weekday())?;
@@ -157,12 +165,12 @@ impl_op_ex!(-|lhs: &ZonedDateTime, rhs: &RelativeDelta| -> ZonedDateTime { lhs +
 
 #[cfg(test)]
 mod tests {
-	use jiff::Timestamp;
 	use jiff::civil::{Date, DateTime, date};
 	use jiff::tz::TimeZone;
+	use jiff::{SignedDuration, Timestamp};
 	use similar_asserts::assert_eq;
 
-	use crate::RelativeDelta;
+	use crate::{RelativeDelta, Weekday};
 
 	/// 2020-04-28 12:35:48.
 	fn start() -> DateTime {
@@ -214,6 +222,32 @@ mod tests {
 			.to_zoned_datetime(new_york())
 			.unwrap();
 		assert_eq!(one_month.checked_add(&before_fold), None);
+	}
+
+	#[test]
+	fn test_zoned_repeated_hour_keeps_the_instant() {
+		let first: Timestamp = "2024-11-03T01:30:00-04:00".parse().unwrap();
+		let second: Timestamp = "2024-11-03T01:30:00-05:00".parse().unwrap();
+		let cases = [
+			(RelativeDelta::default(), 0),
+			(RelativeDelta::with_hour(1).and_minute(30).build(), 0),
+			(RelativeDelta::with_hours(1).build(), 1),
+			(RelativeDelta::with_hours(-1).build(), -1),
+			(RelativeDelta::with_days(1).build(), 24),
+			(RelativeDelta::with_weekday(Weekday::Mon).build(), 24),
+		];
+		for start in [first, second] {
+			let zoned = start.to_zoned_datetime(new_york());
+			for (delta, hours) in cases {
+				let expected = start + SignedDuration::from_hours(hours);
+				let shifted = delta.checked_add(&zoned).map(|shifted| shifted.timestamp());
+				assert_eq!(shifted, Some(expected), "{delta:?} from {zoned}");
+			}
+		}
+
+		let on_the_hour = RelativeDelta::with_minute(0).build();
+		let zoned = second.to_zoned_datetime(new_york());
+		assert_eq!(on_the_hour.checked_add(&zoned), None);
 	}
 
 	#[test]
