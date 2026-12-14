@@ -7,6 +7,43 @@ All notable changes to this crate. The format follows
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/LunaPinc/relativedelta/compare/v0.4.0...v0.4.1) - 2026-12-14
+
+### Fixed
+
+- Keep the instant of a repeated local time
+
+### Other
+
+- Cover the skipped hour and move the chrono zone tests
+- Say when the local time is unchanged
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Enable clippy pedantic in Cargo.toml
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Sync with LunaPinc/standards
+- Comment on pull requests only when coverage changes
+- Merge pull request #26 from LunaPinc/refactor/chrono-ops
+- Exercise every operator form in the backend suite
+- *(chrono)* Generate the operators with impl_op_ex
+- Say which backends use the calendar module
+- Sync with LunaPinc/standards
+- Merge pull request #22 from LunaPinc/chore/standards-sync
+- *(deps)* Raise dev-dependency minimums to versions the tests build with
+- Sync with LunaPinc/standards
+- *(deps)* Bump taiki-e/install-action from 2.90.8 to 2.90.11
+- Upload coverage to Codecov with OIDC
+
 ### Fixed
 
 - Adding a rule to a `chrono::DateTime<Tz>` or `jiff::ZonedDateTime` in the hour that repeats when
