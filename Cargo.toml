@@ -1,6 +1,6 @@
 [package]
 name = "relativedelta"
-version = "0.4.0"
+version = "0.4.1"
 readme = "README.md"
 description = "Date rules as values, like Python's dateutil.relativedelta: set and shift dates by calendar months, years and weekdays, for jiff, time and chrono."
 keywords = ["dateutil", "calendar", "date-arithmetic", "jiff", "chrono"]
