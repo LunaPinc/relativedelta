@@ -37,6 +37,10 @@ jobs:
     name: Release PR
     if: github.repository_owner == 'LunaPinc'
     runs-on: ubuntu-latest
+    # Holds the app key, and only runs on main may use it, so a workflow on a branch can't read it.
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 15
     concurrency:
       group: release-plz-${{ github.ref }}
