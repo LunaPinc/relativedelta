@@ -35,6 +35,10 @@ The release job tags and creates the GitHub release with `GITHUB_TOKEN`, because
 needs to react to those tags. `release_always = false` makes a merged release PR the only trigger,
 and that merge is the approval to publish.
 
+The release job runs in the `release` environment too, and the trusted publisher on crates.io names it.
+crates.io checks the repo, the workflow file and the environment but not the branch, so the environment
+is what limits publishing to `main`.
+
 ## Multiplying a rule carries fractions down, unlike dateutil
 
 dateutil's `relativedelta * f` truncates each field on its own, so `relativedelta(years=1) * 0.5`
