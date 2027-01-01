@@ -16,6 +16,8 @@ jobs:
     name: Release
     if: github.repository_owner == 'LunaPinc'
     runs-on: ubuntu-latest
+    # crates.io publishes only for this environment, which only runs on main may use.
+    environment: release
     timeout-minutes: 15
     permissions:
       contents: write
