@@ -14,7 +14,7 @@ fi
 subcommand=$1
 shift
 
-roots=$(git ls-files '*Cargo.toml' | xargs -n1 dirname | awk '
+roots=$(git ls-files '*Cargo.toml' | xargs -r -n1 dirname | awk '
 	{ dirs[NR] = $0 }
 	END {
 		for (i = 1; i <= NR; i++) {

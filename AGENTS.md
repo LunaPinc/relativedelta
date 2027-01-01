@@ -110,6 +110,29 @@ Rules a principle conflicts with are fixed, or defended in `DECISIONS.md`.
 
 The reasons and incidents behind these rules: `evidence-log.md` in `LunaPinc/standards` (private).
 
+## README
+
+One `README.md`, at the repo's root, is written for someone who has never seen the repo. Sections come
+in this order, each only when the repo has something to put there:
+
+1. **Name and opening paragraph**: what it does and for whom, in plain words.
+2. **Badges**, in a public repo only: checks, coverage, licence, package, documentation.
+3. **The example**, in a library: one realistic use that shows why the library exists, with its result.
+   In an app or infrastructure repo, the parts it is made of (`Stacks`, `Layout`) take this place.
+4. **Contents**, once there are more than five sections below it.
+5. **Install**: the exact lines to paste, with feature flags in a table of what each adds.
+6. **The ideas a user needs**, one section each, with an example where the words alone fall short.
+7. **Good to know**: units, limits and surprises.
+8. **More documentation**: links to the API documentation, guides, `ARCHITECTURE.md`, `DECISIONS.md`
+   and the changelog.
+9. **Contributing**: how to run the checks, and what a merge releases.
+10. **License**, in a public repo.
+
+The README shows what is possible and links to the rest: every signature belongs in the API
+documentation, the design in `ARCHITECTURE.md` and its reasons in `DECISIONS.md`. Versions are written
+as `<version>` or bumped by the release. A change that makes a line of the README untrue updates it in
+the same PR.
+
 ## GitHub Actions
 
 Every `uses:` names a full commit SHA with its version in a comment
@@ -216,6 +239,8 @@ Guidelines), so a user can work with the public API without reading its implemen
   the edge cases that matter.
 - **When relevant**, document complexity and performance, allocation, thread safety, feature flags,
   MSRV and platform limits, and error recovery.
+- **The README's examples are doctests**: a private item with `#[doc = include_str!("../README.md")]`
+  under `#[cfg(doctest)]`, plus the features they use.
 - Intra-doc links (`[`Type`]`) for every reference to another item. Describe observable behaviour,
   not the implementation.
 - Package metadata (authors, description, licence, repository, keywords, categories) meets
@@ -226,8 +251,9 @@ Guidelines), so a user can work with the public API without reading its implemen
 - Every library crate releases with SemVer through release-plz's documented GitHub Actions
   workflow: its release PR, then its release on merge, which tags `v<version>` and creates the
   GitHub release. The release PR is opened with the `lunapinc-ci-release` GitHub App token (org
-  variable `CI_RELEASE_APP_CLIENT_ID`, secret `CI_RELEASE_APP_KEY`) so its checks run. Only
-  libraries carry a version; deployed repos (infra, apps) don't.
+  variable `CI_RELEASE_APP_CLIENT_ID`, secret `CI_RELEASE_APP_KEY` of the repo's `release` environment,
+  which only `main` may use) so its checks run. Only libraries carry a version; deployed repos (infra,
+  apps) don't.
 - `Cargo.toml` sets `publish` explicitly: `true` for a crate on crates.io, `false` otherwise.
 - A crate on crates.io publishes through crates.io trusted publishing; no registry token is stored
   anywhere.
